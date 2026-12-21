@@ -435,31 +435,36 @@ function normalizeItems(items: any): any[] {
  * bajariladi — canvas amallari rasm tayyor bo'lgach sinxron.
  */
 let receiptLogo: HTMLImageElement | null = null;
+let receiptLogoSrc = '';
 
-/**
- * Chek logotipini oldindan yuklab qo'yadi. Kafe logotipi o'zgarganda
- * chaqiriladi; `src` bo'sh bo'lsa logotip olib tashlanadi.
- *
- * Xato hech qachon tashqariga chiqmaydi: logotipsiz chek — chek chiqmaganidan
- * ming marta yaxshi.
- */
+function loadCorsImage(src: string): Promise<HTMLImageElement> {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const img = new Image();
+    if (!src.startsWith('data:')) img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('logotip yuklanmadi'));
+    img.src = src;
+  });
+}
+
 export async function setReceiptLogo(src: string): Promise<void> {
+  receiptLogoSrc = src || '';
   if (typeof document === 'undefined' || !src) {
     receiptLogo = null;
     return;
   }
   try {
-    receiptLogo = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image();
-      // Uzoqdagi rasm CORS sarlavhasisiz kelsa canvas "tainted" bo'ladi va
-      // getImageData xato beradi — o'shanda logotipsiz davom etamiz.
-      if (!src.startsWith('data:')) img.crossOrigin = 'anonymous';
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('logotip yuklanmadi'));
-      img.src = src;
-    });
+    receiptLogo = await loadCorsImage(src);
   } catch {
-    receiptLogo = null;
+    if (src !== '/receipt-logo.png') {
+      try {
+        receiptLogo = await loadCorsImage('/receipt-logo.png');
+      } catch {
+        receiptLogo = null;
+      }
+    } else {
+      receiptLogo = null;
+    }
   }
 }
 
@@ -974,7 +979,7 @@ export function renderReceiptHtml(
 ): string {
   const layout = buildReceiptLayout(order, cafeName, settings, locale);
   const t = translator(locale);
-  const logoSrc = receiptLogo?.src || '';
+  const logoSrc = receiptLogoSrc || receiptLogo?.src || '';
 
   const body = layout.lines.map((line) => {
     if (line.kind === 'logo') {

@@ -71,6 +71,29 @@ export function resetPulse(): void {
 }
 
 /**
+ * Desktop kassa normal yopilganda serverdagi `PrintQueueWatcher` belgisini
+ * tozalaydi — aks holda telefonlarda 1 soat davomida yolg'on "kassa uzilgan"
+ * banneri turadi. Xato hech qachon yuqoriga chiqmaydi (oflayn paytda yopilish
+ * to'xtab qolmasin).
+ */
+export async function clearPulseWatcher(headers: Record<string, string>): Promise<void> {
+  if (!headers.Authorization) return;
+  try {
+    await fetchWithTimeout(
+      `${API_BASE_URL}/api/pulse/watcher`,
+      {
+        method: 'DELETE',
+        headers,
+        keepalive: true,
+      },
+      1200,
+    );
+  } catch {
+    // Oflayn yoki eski server — yopilishni to'smaymiz.
+  }
+}
+
+/**
  * @param isConsumer Printer ulangan qurilmami. Faqat shunga chop etish
  * navbati beriladi va faqat shu qurilma "men ochiqman" deb belgilanadi —
  * telefon chekni baribir bosa olmaydi.

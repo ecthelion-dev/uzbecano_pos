@@ -3,7 +3,7 @@ import { installMemoryStorage } from './testStorage';
 
 installMemoryStorage();
 
-const { generateEscPosReceipt, generateEscPosKitchenSlip, renderReceiptHtml, DEFAULT_PRINTER_SETTINGS } = await import('./printer');
+const { generateEscPosReceipt, generateEscPosKitchenSlip, renderReceiptHtml, setReceiptLogo, DEFAULT_PRINTER_SETTINGS } = await import('./printer');
 
 /*
  * Chek endi tanlangan tilda quriladi va Node'ning `navigator.language` si
@@ -882,5 +882,18 @@ describe('saboy qatori', () => {
     // Ikkalasi ham belgilansa oshxona ikkalasini idishga solib yuboradi.
     const text = asAscii(generateEscPosReceipt(mixed, 'Test Kafe', settings));
     expect((text.match(/SABOY/g) ?? []).length).toBe(1);
+  });
+});
+
+describe('chek logotipi (CORS fallback)', () => {
+  it('CORS yuklanmasa ham HTML chekda berilgan logotip manzili saqlanib qoladi', async () => {
+    const logoUrl = 'https://orderplus.uz/uploads/2026-12/orion-logo.webp';
+    await setReceiptLogo(logoUrl);
+    const html = renderReceiptHtml(order, 'Orion', settings);
+    expect(html).toContain(logoUrl);
+
+    await setReceiptLogo('');
+    const withoutLogo = renderReceiptHtml(order, 'Orion', settings);
+    expect(withoutLogo).not.toContain(logoUrl);
   });
 });

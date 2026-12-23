@@ -8,7 +8,7 @@ import {
   enqueuePrintJob,
   fetchPrintJobs,
 } from './lib/printQueue';
-import { fetchPulse, resetPulse } from './lib/pulse';
+import { fetchPulse, resetPulse, clearPulseWatcher } from './lib/pulse';
 import { splitTableRisk, type TillStatus } from './lib/splitRisk';
 import {
   readCafeText,
@@ -1160,10 +1160,17 @@ export default function App() {
     // Tabga qaytilganda kutmasdan darhol yangilanadi — shuning uchun sekin
     // ritm ekranga qarab turgan kassirga sezilmaydi.
     const onVisibility = () => { void poll(); };
+    // Desktop kassa normal yopilganda watcher belgisini tozalaydi — aks
+    // holda telefonlarda yolg'on "kassa uzilgan" banneri qolib ketadi.
+    const onPageHide = () => {
+      if (IS_DESKTOP_APP) void clearPulseWatcher(getAuthHeaders());
+    };
     document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', onPageHide);
     return () => {
       clearInterval(interval);
       document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', onPageHide);
     };
   }, [currentWaiter, fetchOrders, fetchWaiterCalls, fetchReservations, hasLiveWork, getAuthHeaders,
       applyActiveOrders, applyWaiterCalls, drainPrintJobs, handleSessionExpired]);

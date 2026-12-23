@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { fetchPulse, resetPulse, pulseQuery } from './pulse';
+import { fetchPulse, resetPulse, pulseQuery, clearPulseWatcher } from './pulse';
 
 /**
  * Bitta so'rov va barmoq izi.
@@ -192,5 +192,25 @@ describe('nabz manzili', () => {
 
   it('kafe nomi manzil uchun xavfsiz yoziladi', () => {
     expect(pulseQuery(false, 'a b&c')).toBe('?cafe=a%20b%26c');
+  });
+});
+
+describe('clearPulseWatcher', () => {
+  it('desktop kassa yopilganda DELETE /api/pulse/watcher yuboradi', async () => {
+    const spy = mockFetch(() => okRes(null, { ok: true }));
+    await clearPulseWatcher(headers);
+
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(String(spy.mock.calls[0][0])).toContain('/api/pulse/watcher');
+    expect(spy.mock.calls[0][1].method).toBe('DELETE');
+    expect(spy.mock.calls[0][1].keepalive).toBe(true);
+  });
+
+  it('Authorization bo‘lmasa so‘rov yubormaydi va tarmoq xatosini yutadi', async () => {
+    const spy = mockFetch(() => { throw new Error('offline'); });
+    await clearPulseWatcher({});
+    expect(spy).not.toHaveBeenCalled();
+
+    await expect(clearPulseWatcher(headers)).resolves.toBeUndefined();
   });
 });

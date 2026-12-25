@@ -2602,6 +2602,8 @@ export default function App() {
         showPrinterModal={showPrinterModal}
         onClosePrinterModal={() => setShowPrinterModal(false)}
         kitchenSections={extractKitchenSections(categoriesData)}
+        products={products}
+        categories={categoriesData}
         onPrinterToast={(msg) => {
           setToastMessage(msg);
           setTimeout(() => setToastMessage(null), 2500);

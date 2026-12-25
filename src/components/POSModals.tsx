@@ -15,6 +15,7 @@ import { UnsavedCartModal } from './UnsavedCartModal';
 import { ReservationDetailsModal } from './ReservationDetailsModal';
 import { ArchivePeriodPrintArea, type PeriodPrintData } from './ArchivePeriodPrintArea';
 import type {
+  DBCategory,
   DBProduct,
   CartItem,
   DBOrder,
@@ -158,6 +159,8 @@ export interface POSModalsProps {
   onPrinterToast: (msg: string) => void;
   onFreshStart: () => void;
   kitchenSections?: string[];
+  products?: DBProduct[];
+  categories?: DBCategory[];
 }
 
 export const POSModals: React.FC<POSModalsProps> = ({
@@ -254,6 +257,8 @@ export const POSModals: React.FC<POSModalsProps> = ({
   onPrinterToast,
   onFreshStart,
   kitchenSections,
+  products,
+  categories,
 }) => {
   const t = useT();
 
@@ -299,7 +304,7 @@ export const POSModals: React.FC<POSModalsProps> = ({
         />
       </LazyModal>
 
-      <KitchenPrintArea data={kitchenSlipData} />
+      <KitchenPrintArea data={kitchenSlipData} products={products} categories={categories} />
 
       <ShiftReportModal
         show={showShiftReport}

@@ -38,7 +38,8 @@ import { POSTablesView } from './components/POSTablesView';
 import { POSHeader } from './components/POSHeader';
 import { POSCartSidebar } from './components/POSCartSidebar';
 import { FrozenCafeScreen } from './components/FrozenCafeScreen';
-import { executePrintReceipt, getPrinterSettings, printReceiptDirect, printKitchenSlipDirect, printReceiptViaBrowser, getLastPrintError, setReceiptLogo } from './lib/printer';
+import { executePrintReceipt, getPrinterSettings, printReceiptDirect, printKitchenSlipsRouted, printReceiptViaBrowser, getLastPrintError, setReceiptLogo } from './lib/printer';
+import { extractKitchenSections } from './lib/kitchenRouting';
 import { orderTotals, parsePromoTerms } from './lib/promo';
 import { getDeviceId } from './lib/deviceId';
 import { tableState } from './lib/floorPlan';
@@ -1090,6 +1091,8 @@ export default function App() {
   const handledKitchenSlipRef = useRef<unknown>(null);
   const { drainPrintJobs } = usePrintQueueWorker({
     connectedCafeName,
+    products,
+    categories: categoriesData,
     getAuthHeaders,
     setToastMessage,
     t,
@@ -1703,7 +1706,12 @@ export default function App() {
         }
       }
 
-      const ok = await printKitchenSlipDirect(kitchenSlipData, connectedCafeName || 'INCOME');
+      const ok = await printKitchenSlipsRouted(
+        kitchenSlipData,
+        connectedCafeName || 'INCOME',
+        products,
+        categoriesData,
+      );
       if (ok) {
         clearSlip();
         return;
@@ -2593,6 +2601,7 @@ export default function App() {
 
         showPrinterModal={showPrinterModal}
         onClosePrinterModal={() => setShowPrinterModal(false)}
+        kitchenSections={extractKitchenSections(categoriesData)}
         onPrinterToast={(msg) => {
           setToastMessage(msg);
           setTimeout(() => setToastMessage(null), 2500);

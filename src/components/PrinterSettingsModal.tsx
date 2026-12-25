@@ -20,6 +20,8 @@ import {
   connectBluetoothPrinter,
   connectSerialPrinter,
   executePrintTest,
+  printSectionTestSlip,
+  getLastPrintError,
   listSystemPrinters,
   SystemPrinter,
 } from '../lib/printer';
@@ -36,6 +38,8 @@ interface PrinterSettingsModalProps {
    * bu oyna faqat tugmani ko'rsatadi.
    */
   onFreshStart: () => void;
+  /** Admin panelda kategoriyalarga biriktirilgan oshxona bo'limlari (Bar, 1-taom, 2-taom...). */
+  kitchenSections?: string[];
 }
 
 /*
@@ -84,6 +88,7 @@ export const PrinterSettingsModal: React.FC<PrinterSettingsModalProps> = ({
   cafeName,
   onToast,
   onFreshStart,
+  kitchenSections = [],
 }) => {
   const t = useT();
   const [settings, setSettings] = useState<PrinterSettings>(getPrinterSettings());
@@ -347,6 +352,72 @@ export const PrinterSettingsModal: React.FC<PrinterSettingsModalProps> = ({
                 Tizimda o&apos;rnatilgan printer topilmadi. Printerni operatsion tizimga
                 qo&apos;shing va oynani qayta oching.
               </p>
+            )}
+
+            {kitchenSections.length > 0 && (
+              <div className="pt-2.5 mt-2 border-t border-emerald-200/80 space-y-2">
+                <div>
+                  <p className="text-xs font-black text-emerald-800">
+                    {t('printer.sectionPrinters')}
+                  </p>
+                  <p className="text-[11px] leading-relaxed text-emerald-800/90">
+                    {t('printer.sectionPrintersHint')}
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  {kitchenSections.map((section) => {
+                    const assigned = settings.sectionPrinters?.[section] || '';
+                    return (
+                      <div key={section} className="flex items-center gap-2">
+                        <span className="w-24 sm:w-28 shrink-0 text-[11px] font-bold text-emerald-950 truncate" title={section}>
+                          {section}
+                        </span>
+                        <select
+                          value={assigned}
+                          onChange={(e) => {
+                            const nextMap = { ...(settings.sectionPrinters || {}) };
+                            if (e.target.value) {
+                              nextMap[section] = e.target.value;
+                            } else {
+                              delete nextMap[section];
+                            }
+                            const updated: PrinterSettings = { ...settings, sectionPrinters: nextMap };
+                            setSettings(updated);
+                            savePrinterSettings(updated);
+                          }}
+                          className="flex-1 min-w-0 text-[11px] font-semibold bg-white border border-emerald-200 rounded-lg px-2 py-1.5 text-slate-700 cursor-pointer"
+                        >
+                          <option value="">{t('printer.sectionDefault')}</option>
+                          {systemPrinters.map((pr) => (
+                            <option key={pr.systemName} value={pr.systemName}>
+                              {pr.name}{pr.isDefault ? ' (standart)' : ''}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setError(null);
+                            const ok = await printSectionTestSlip(
+                              section,
+                              cafeName,
+                              assigned || settings.systemPrinterName || undefined,
+                            );
+                            if (ok) {
+                              onToast(t('printer.testSent'));
+                            } else {
+                              setError(getLastPrintError() || t('printer.printError'));
+                            }
+                          }}
+                          className="shrink-0 px-2.5 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-[11px] font-bold cursor-pointer transition-colors"
+                        >
+                          {t('printer.sectionTest')}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             )}
           </div>
         )}

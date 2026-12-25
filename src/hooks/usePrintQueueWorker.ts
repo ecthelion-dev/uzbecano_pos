@@ -7,14 +7,17 @@ import {
 } from '../lib/printQueue';
 import {
   printReceiptDirect,
-  printKitchenSlipDirect,
+  printKitchenSlipsRouted,
   getLastPrintError,
 } from '../lib/printer';
 import { IS_DESKTOP_APP } from '../constants';
 import type { TranslationKey } from '../lib/i18n/dictionaries/uz';
+import type { DBCategory, DBProduct } from '../types';
 
 interface UsePrintQueueWorkerParams {
   connectedCafeName: string;
+  products: DBProduct[];
+  categories: DBCategory[];
   getAuthHeaders: (approvalToken?: string) => Record<string, string>;
   setToastMessage: (msg: string | null) => void;
   t: (key: TranslationKey, params?: any) => string;
@@ -25,6 +28,8 @@ interface UsePrintQueueWorkerParams {
  */
 export function usePrintQueueWorker({
   connectedCafeName,
+  products,
+  categories,
   getAuthHeaders,
   setToastMessage,
   t,
@@ -52,7 +57,7 @@ export function usePrintQueueWorker({
             time: extra?.time,
             slipNumber: extra?.slipNumber,
           };
-          ok = await printKitchenSlipDirect(data, connectedCafeName || 'INCOME');
+          ok = await printKitchenSlipsRouted(data, connectedCafeName || 'INCOME', products, categories);
           if (!ok) why = getLastPrintError() || t('toast.printFailed');
         } else {
           why = t('toast.orderNotFound');
@@ -71,7 +76,7 @@ export function usePrintQueueWorker({
         window.setTimeout(() => setToastMessage(null), 3000);
       }
     }
-  }, [getAuthHeaders, connectedCafeName, setToastMessage, t]);
+  }, [getAuthHeaders, connectedCafeName, products, categories, setToastMessage, t]);
 
   return { drainPrintJobs };
 }

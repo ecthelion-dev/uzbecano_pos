@@ -118,6 +118,8 @@ export function asCategory(raw: unknown): DBCategory | null {
   if (icon) category.icon = icon;
   const image = str(raw.image);
   if (image) category.image = image;
+  const kitchenSection = str(raw.kitchenSection)?.trim();
+  if (kitchenSection) category.kitchenSection = kitchenSection;
 
   return category;
 }

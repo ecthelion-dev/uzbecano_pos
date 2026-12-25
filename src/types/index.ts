@@ -42,6 +42,8 @@ export interface DBCategory {
   icon?: string;
   image?: string;
   cafeId?: string;
+  /** Oshxona bo'limi / printer guruhi (masalan: "1-taom", "2-taom", "Bar"). */
+  kitchenSection?: string | null;
 }
 
 export interface CartItem {
@@ -162,6 +164,8 @@ export interface KitchenSlipData {
   timestamp?: string;
   /** Kunlik tartib raqami — har kuni birdan boshlanadi. */
   slipNumber?: number;
+  /** Oshxona bo'limi sarlavhasi (masalan: "1-taom", "2-taom", "Bar"). */
+  sectionTitle?: string;
 }
 
 export interface DBReservation {

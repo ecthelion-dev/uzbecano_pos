@@ -897,3 +897,14 @@ describe('chek logotipi (CORS fallback)', () => {
     expect(withoutLogo).not.toContain(logoUrl);
   });
 });
+
+describe('oshxona bo‘limi sarlavhasi', () => {
+  it('sectionTitle berilganda oshxona kvitansiyasi tepasida katta harfda chiqadi', () => {
+    const text = asAscii(generateEscPosKitchenSlip(
+      { tableNumber: '5', items: order.items, sectionTitle: '1-taom' } as any,
+      'Orion',
+      settings,
+    ));
+    expect(text).toContain('1-TAOM');
+  });
+});

@@ -157,6 +157,7 @@ export interface POSModalsProps {
   onClosePrinterModal: () => void;
   onPrinterToast: (msg: string) => void;
   onFreshStart: () => void;
+  kitchenSections?: string[];
 }
 
 export const POSModals: React.FC<POSModalsProps> = ({
@@ -252,6 +253,7 @@ export const POSModals: React.FC<POSModalsProps> = ({
   onClosePrinterModal,
   onPrinterToast,
   onFreshStart,
+  kitchenSections,
 }) => {
   const t = useT();
 
@@ -425,6 +427,7 @@ export const POSModals: React.FC<POSModalsProps> = ({
           cafeName={cafeName}
           onToast={onPrinterToast}
           onFreshStart={onFreshStart}
+          kitchenSections={kitchenSections}
         />
       </LazyModal>
     </>

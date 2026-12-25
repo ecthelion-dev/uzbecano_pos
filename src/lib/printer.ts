@@ -7,6 +7,8 @@ import { activeLocale, translate, translator } from './i18n/translate';
 import { monthName } from './i18n/months';
 import type { Locale } from './i18n/locales';
 import { formatClock } from './timeFormat';
+import { resolvePrinterForSection, splitItemsByKitchenSection } from './kitchenRouting';
+import type { DBCategory, DBProduct } from '../types';
 
 export interface PrinterSettings {
   mode: 'browser' | 'bluetooth' | 'serial';
@@ -17,6 +19,11 @@ export interface PrinterSettings {
    * printeri bo'lgan kafeda hech nima sozlash kerak emas.
    */
   systemPrinterName?: string;
+  /**
+   * Oshxona bo'limi (masalan "Bar", "1-taom", "2-taom") -> tizim printeri nomi.
+   * Bo'sh yoki ko'rsatilmagan bo'lim asosiy `systemPrinterName` printerida chiqadi.
+   */
+  sectionPrinters?: Record<string, string>;
   paperWidth: '58mm' | '80mm';
   /** Hisob yopilganda mijoz cheki o'zi chop etiladimi. */
   autoPrintReceipt: boolean;
@@ -49,6 +56,7 @@ export interface PrinterSettings {
 export const DEFAULT_PRINTER_SETTINGS: PrinterSettings = {
   mode: 'browser',
   systemPrinterName: '',
+  sectionPrinters: {},
   paperWidth: '80mm',
   autoPrintReceipt: true,
   autoPrintQrKitchenSlip: true,
@@ -1042,7 +1050,13 @@ export function generateEscPosKitchenSlip(
   enc.init();
 
   // Sarlavha
+  const sectionTitle = typeof data.sectionTitle === 'string' ? data.sectionTitle.trim() : '';
   enc.align('center').bold(true).line(`*** ${t('print.kitchenTitle')} ***`).bold(false);
+  if (sectionTitle) {
+    enc.lineSpacing(BIG_LINE_DOTS);
+    enc.align('center').bold(true).size(2, 1).line(sectionTitle.toUpperCase());
+    enc.size(1, 1).bold(false).lineSpacing(null);
+  }
   if (cafeName) enc.align('center').line(cafeName);
 
   /*
@@ -1339,7 +1353,11 @@ export function getLastPrintError(): string | null {
  * qolgan hollarda (ya'ni standart `browser` rejimida ham) desktop ilova
  * dialogsiz chop etishi kerak.
  */
-async function tryDesktopPrint(settings: PrinterSettings, bytes: Uint8Array): Promise<boolean> {
+async function tryDesktopPrint(
+  settings: PrinterSettings,
+  bytes: Uint8Array,
+  printerNameOverride?: string,
+): Promise<boolean> {
   if (!IS_DESKTOP_APP) return false;
   if (settings.mode === 'bluetooth' || settings.mode === 'serial') {
     // Desktop kassada tizim printeri bor, lekin sozlamada Bluetooth yoki
@@ -1349,7 +1367,8 @@ async function tryDesktopPrint(settings: PrinterSettings, bytes: Uint8Array): Pr
     lastPrintError = translate(activeLocale(), 'printer.modeSkipsSystem', { mode: settings.mode });
     return false;
   }
-  return sendToSystemPrinter(bytes, settings.systemPrinterName);
+  const target = printerNameOverride !== undefined ? printerNameOverride : settings.systemPrinterName;
+  return sendToSystemPrinter(bytes, target);
 }
 
 /**
@@ -1381,8 +1400,12 @@ export async function printReceiptDirect(order: any, cafeName: string): Promise<
   return false;
 }
 
-/** Oshxona kvitansiyasi uchun xuddi shunday. */
-export async function printKitchenSlipDirect(data: any, cafeName: string): Promise<boolean> {
+/** Oshxona kvitansiyasi uchun xuddi shunday (ixtiyoriy aniq printer nomi bilan). */
+export async function printKitchenSlipDirect(
+  data: any,
+  cafeName: string,
+  targetPrinterName?: string,
+): Promise<boolean> {
   const settings = getPrinterSettings();
   let bytes: Uint8Array;
   try {
@@ -1396,7 +1419,7 @@ export async function printKitchenSlipDirect(data: any, cafeName: string): Promi
     console.warn('Oshxona kvitansiyasini yig\'ib bo\'lmadi:', e);
     return false;
   }
-  if (await tryDesktopPrint(settings, bytes)) return true;
+  if (await tryDesktopPrint(settings, bytes, targetPrinterName)) return true;
   if (settings.mode === 'bluetooth' || settings.mode === 'serial' || activeBluetoothCharacteristic || activeSerialPort) {
     try {
       return await sendRawToPrinter(bytes);
@@ -1405,6 +1428,57 @@ export async function printKitchenSlipDirect(data: any, cafeName: string): Promi
     }
   }
   return false;
+}
+
+/**
+ * Oshxona kvitansiyasini kategoriya bo'limlari bo'yicha ajratib,
+ * har bir bo'limni o'ziga biriktirilgan printerga chop etadi.
+ *
+ * Bo'limlar belgilanmagan kafeda bitta oddiy chek chiqadi (avvalgidek).
+ */
+export async function printKitchenSlipsRouted(
+  data: any,
+  cafeName: string,
+  products: DBProduct[],
+  categories: DBCategory[],
+): Promise<boolean> {
+  const settings = getPrinterSettings();
+  const groups = splitItemsByKitchenSection(data?.items, products, categories);
+  let allOk = true;
+  for (const group of groups) {
+    const printerName = resolvePrinterForSection(
+      group.section,
+      settings.sectionPrinters,
+      settings.systemPrinterName,
+    );
+    const slipData = {
+      ...data,
+      items: group.items,
+      sectionTitle: group.section || data?.sectionTitle || undefined,
+    };
+    const ok = await printKitchenSlipDirect(slipData, cafeName, printerName);
+    if (!ok) allOk = false;
+  }
+  return allOk;
+}
+
+/** Bo'lim printerini tekshirish uchun qisqa oshxona sinov cheki. */
+export async function printSectionTestSlip(
+  sectionName: string,
+  cafeName: string,
+  targetPrinterName?: string,
+): Promise<boolean> {
+  lastPrintError = null;
+  const sampleSlip = {
+    tableNumber: '1',
+    waiterName: 'Test',
+    sectionTitle: sectionName,
+    slipNumber: 1,
+    items: [
+      { name: `${sectionName} (Sinov)`, quantity: 1, price: 0, note: 'Printer tekshiruvi' },
+    ],
+  };
+  return printKitchenSlipDirect(sampleSlip, cafeName, targetPrinterName);
 }
 
 // Print Receipt Execution (Direct or Universal Browser Print)

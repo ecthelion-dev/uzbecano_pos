@@ -102,6 +102,11 @@ export const en: Record<TranslationKey, string> = {
   'modifier.takeaway': 'Takeaway',
   'modifier.takeawayHint': 'Leaves in a box, not on a plate',
   'cart.takeaway': 'TAKEAWAY',
+  'cart.courseBadge': 'Course {n}',
+  'cart.courseNow': 'Course {n} · Sending now',
+  'cart.courseHeld': 'Course {n} · On hold',
+  'cart.sendCourse': 'Send course {n}',
+  'cart.sendNowShort': 'Fire',
   'cart.discount': "Discount ({code}):",
   'promo.placeholder': "Promo code",
   'promo.apply': "Apply",
@@ -454,6 +459,7 @@ export const en: Record<TranslationKey, string> = {
 
   // ── Toasts ──────────────────────────────────────────────────────────
   'toast.sentToKitchen': 'The order has gone to the kitchen!',
+  'toast.courseSentHeld': 'Course {course} sent to the kitchen! ({count} on hold)',
   'toast.receiptQueued': 'The receipt was sent to the till printer',
   'toast.tillClosedReceipt': 'The till app is not running — the receipt will not print yet. It prints once the till is opened.',
   'toast.tillClosedKitchen': 'The till app is not running — the kitchen slip will not print yet. It prints once the till is opened.',

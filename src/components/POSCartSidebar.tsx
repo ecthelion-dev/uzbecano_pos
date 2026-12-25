@@ -13,6 +13,7 @@ import { KitchenItemRow } from './KitchenItemRow';
 import { useT } from '../lib/i18n/LanguageProvider';
 import type { PromoTerms } from '../lib/promo';
 import { PromoCodeField } from './PromoCodeField';
+import { groupCartByCourse, partitionCartForDispatch, type CourseNumber } from '../lib/courseDispatch';
 
 interface POSCartSidebarProps {
   selectedTable: string;
@@ -21,6 +22,8 @@ interface POSCartSidebarProps {
   onRemoveKitchenItem: (index: number) => void;
   onUpdateQuantity: (lineId: string, delta: number) => void;
   onUpdateNote: (lineId: string, note: string) => void;
+  enableCourses?: boolean;
+  onUpdateCourse?: (lineId: string, course: CourseNumber) => void;
   subtotal: number;
   discountPercent: number;
   discountAmount: number;
@@ -31,7 +34,7 @@ interface POSCartSidebarProps {
   serviceFeePercent: number;
   serviceFee: number;
   grandTotal: number;
-  onSendToKitchen: () => void;
+  onSendToKitchen: (targetCourse?: CourseNumber) => void;
   onCloseTable: () => void;
   onOpenReceiptPreview: () => void;
   onOpenTableMove: () => void;
@@ -46,6 +49,8 @@ export const POSCartSidebar: React.FC<POSCartSidebarProps> = ({
   onRemoveKitchenItem,
   onUpdateQuantity,
   onUpdateNote,
+  enableCourses = false,
+  onUpdateCourse,
   subtotal,
   discountPercent,
   discountAmount,
@@ -62,6 +67,14 @@ export const POSCartSidebar: React.FC<POSCartSidebarProps> = ({
   onCloseMobile,
 }) => {
   const t = useT();
+  const courseGroups = groupCartByCourse(cart);
+  const nextDispatch = partitionCartForDispatch(cart);
+  const showCourseUI =
+    enableCourses || courseGroups.length > 1 || (courseGroups[0]?.course ?? 1) > 1;
+  const sendButtonLabel =
+    cart.length > 0 && (nextDispatch.remaining.length > 0 || nextDispatch.course > 1)
+      ? t('cart.sendCourse', { n: nextDispatch.course })
+      : t('cart.sendToKitchen');
   return (
     <div className="w-full lg:w-[435px] shrink-0 bg-white text-slate-900 rounded-t-3xl lg:rounded-2xl p-3.5 sm:p-5 pb-[calc(0.875rem+env(safe-area-inset-bottom))] sm:pb-[calc(1.25rem+env(safe-area-inset-bottom))] lg:pb-5 flex flex-col shadow-[0_-8px_30px_rgba(15,23,42,0.25)] lg:shadow-md border border-slate-200 max-h-[88dvh] lg:max-h-none lg:h-[calc(100vh-120px)] overflow-hidden animate-slideUp lg:animate-none">
       {/* Drawer tutqichi — telefonda varaq pastdan chiqqanini bildiradi */}
@@ -117,20 +130,62 @@ export const POSCartSidebar: React.FC<POSCartSidebarProps> = ({
 
             {/* New Draft Items */}
             {cart.length > 0 && (
-              <div className="space-y-2 pt-1">
-                {activeTableOrderItems.length > 0 && (
-                  <p className="text-[10px] font-bold text-slate-500 tracking-wider uppercase border-t border-slate-100 pt-2">
-                    {t('cart.newItems')}
-                  </p>
+              <div className="space-y-3 pt-1">
+                {showCourseUI ? (
+                  courseGroups.map((group) => {
+                    const isNext = group.course === nextDispatch.course;
+                    return (
+                      <div key={group.course} className="space-y-2">
+                        <div className="flex items-center justify-between gap-2 border-t border-slate-100 pt-2">
+                          <span
+                            className={`text-[10px] font-bold tracking-wider uppercase ${
+                              isNext ? 'text-emerald-700' : 'text-amber-700'
+                            }`}
+                          >
+                            {isNext
+                              ? t('cart.courseNow', { n: group.course })
+                              : t('cart.courseHeld', { n: group.course })}
+                          </span>
+                          {courseGroups.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => onSendToKitchen(group.course)}
+                              className="px-2 py-0.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-[10px] font-bold cursor-pointer transition-colors"
+                            >
+                              ▶ {t('cart.sendNowShort')}
+                            </button>
+                          )}
+                        </div>
+                        {group.items.map((item) => (
+                          <CartItemRow
+                            key={item.lineId}
+                            item={item}
+                            onUpdateQuantity={onUpdateQuantity}
+                            onUpdateNote={onUpdateNote}
+                            showCourseBadge
+                            onUpdateCourse={onUpdateCourse}
+                          />
+                        ))}
+                      </div>
+                    );
+                  })
+                ) : (
+                  <div className="space-y-2">
+                    {activeTableOrderItems.length > 0 && (
+                      <p className="text-[10px] font-bold text-slate-500 tracking-wider uppercase border-t border-slate-100 pt-2">
+                        {t('cart.newItems')}
+                      </p>
+                    )}
+                    {cart.map((item) => (
+                      <CartItemRow
+                        key={item.lineId}
+                        item={item}
+                        onUpdateQuantity={onUpdateQuantity}
+                        onUpdateNote={onUpdateNote}
+                      />
+                    ))}
+                  </div>
                 )}
-                {cart.map((item) => (
-                  <CartItemRow
-                    key={item.lineId}
-                    item={item}
-                    onUpdateQuantity={onUpdateQuantity}
-                    onUpdateNote={onUpdateNote}
-                  />
-                ))}
               </div>
             )}
           </>
@@ -174,7 +229,7 @@ export const POSCartSidebar: React.FC<POSCartSidebarProps> = ({
               className="bg-brand-500 hover:bg-brand-600 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold rounded-2xl text-[11px] uppercase tracking-wide transition-all shadow-xs active:scale-95 flex flex-col items-center justify-center text-center gap-1.5 cursor-pointer h-13"
             >
               <Send className="w-4 h-4" />
-              <span>{t('cart.sendToKitchen')}</span>
+              <span>{sendButtonLabel}</span>
             </button>
 
             <button

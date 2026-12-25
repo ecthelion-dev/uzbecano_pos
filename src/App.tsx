@@ -40,6 +40,7 @@ import { POSCartSidebar } from './components/POSCartSidebar';
 import { FrozenCafeScreen } from './components/FrozenCafeScreen';
 import { executePrintReceipt, getPrinterSettings, printReceiptDirect, printKitchenSlipsRouted, printReceiptViaBrowser, getLastPrintError, setReceiptLogo } from './lib/printer';
 import { extractKitchenSections } from './lib/kitchenRouting';
+import { defaultCourseForProduct, itemCourse, type CourseNumber } from './lib/courseDispatch';
 import { orderTotals, parsePromoTerms } from './lib/promo';
 import { getDeviceId } from './lib/deviceId';
 import { tableState } from './lib/floorPlan';
@@ -1448,10 +1449,12 @@ export default function App() {
       return;
     }
 
+    const defaultCourse = defaultCourseForProduct(product, categoriesData);
+
     setTableCarts((prev) => {
       const currentCart = prev[selectedTable] || [];
       /*
-       * Bir xil qator: bir xil taom, bir xil O'LCHAM va bir xil izoh.
+       * Bir xil qator: bir xil taom, bir xil O'LCHAM, bir xil izoh va bir xil navbat.
        *
        * O'lcham shartsiz bo'lsa "Mojito Standart" va "Mojito Katta" bitta
        * qatorga qo'shilib ketardi va biri boshqasining narxida sotilardi.
@@ -1462,7 +1465,8 @@ export default function App() {
         item.note === note &&
         // Saboy qator alohida: bittasi idishga, bittasi tovoqqa ketadi.
         // Qo'shilib ketsa oshxona ikkalasini bir xil chiqarardi.
-        (item.takeaway === true) === (takeaway === true);
+        (item.takeaway === true) === (takeaway === true) &&
+        itemCourse(item) === defaultCourse;
 
       if (currentCart.some(sameLine)) {
         return {
@@ -1483,11 +1487,12 @@ export default function App() {
             note,
             selectedVariant: variant,
             ...(takeaway ? { takeaway: true } : {}),
+            ...(defaultCourse > 1 ? { course: defaultCourse } : {}),
           },
         ],
       };
     });
-  }, [selectedTable, selectedModifierProduct]);
+  }, [selectedTable, selectedModifierProduct, categoriesData]);
 
   /*
    * Kameradan o'qilgan shtrix-kod. Qaror `lib/barcodeLookup.ts` da; bu yerda
@@ -1548,6 +1553,16 @@ export default function App() {
         }
         return item;
       });
+      return { ...prev, [selectedTable]: updatedCart };
+    });
+  }, [selectedTable]);
+
+  const updateItemCourse = useCallback((lineId: string, course: CourseNumber) => {
+    setTableCarts(prev => {
+      const currentCart = prev[selectedTable] || [];
+      const updatedCart = currentCart.map(item =>
+        item.lineId === lineId ? { ...item, course } : item
+      );
       return { ...prev, [selectedTable]: updatedCart };
     });
   }, [selectedTable]);
@@ -2355,6 +2370,8 @@ export default function App() {
                 onRemoveKitchenItem={handleRemoveKitchenItem}
                 onUpdateQuantity={updateQuantity}
                 onUpdateNote={updateItemNote}
+                enableCourses={extractKitchenSections(categoriesData).length > 0}
+                onUpdateCourse={updateItemCourse}
                 subtotal={subtotal}
                 discountPercent={discountPercent}
                 discountAmount={discountAmount}
@@ -2364,15 +2381,15 @@ export default function App() {
                 promo={activePromo}
                 canApplyPromo={Boolean(selectedTable)}
                 onApplyPromo={handleApplyPromo}
-                onSendToKitchen={() => {
-                  handleSendToKitchen();
+                onSendToKitchen={(targetCourse) => {
+                  handleSendToKitchen(targetCourse ? { targetCourse } : undefined);
                   setShowMobileCart(false);
                 }}
                 onCloseTable={() => {
                   setShowMobileCart(false);
                   void openPaymentAfterDispatch({
                     hasUnsavedCart: cart.length > 0,
-                    send: () => handleSendToKitchen({ printSlip: false }),
+                    send: () => handleSendToKitchen({ printSlip: false, sendAll: true }),
                     waitIdle: waitForKitchenDispatch,
                     openPayment: () => setShowPaymentModal(true),
                   });
@@ -2585,7 +2602,7 @@ export default function App() {
           setShowUnsavedCartModal(false);
           void openPaymentAfterDispatch({
             hasUnsavedCart: true,
-            send: () => handleSendToKitchen({ printSlip: false }),
+            send: () => handleSendToKitchen({ printSlip: false, sendAll: true }),
             waitIdle: waitForKitchenDispatch,
             openPayment: () => setShowPaymentModal(true),
           });

@@ -68,6 +68,11 @@ export interface CartItem {
    * oshxona uchun — taom idishga solinadimi yoki tovoqda beriladimi.
    */
   takeaway?: boolean;
+  /**
+   * Oshxonaga yuborish navbati (podacha): 1 = hozir, 2 = 2-navbat (kutishda), 3 = 3-navbat.
+   * Ko'rsatilmasa 1 deb qaraladi (eski kafelarda hech narsa o'zgarmaydi).
+   */
+  course?: 1 | 2 | 3;
 }
 
 export interface DBOrder {

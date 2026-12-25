@@ -3,28 +3,51 @@ import { Minus, Plus } from 'lucide-react';
 import { CartItem } from '../types';
 import { useT } from '../lib/i18n/LanguageProvider';
 import { TakeawayTag } from './TakeawayTag';
+import { itemCourse, nextCourse, type CourseNumber } from '../lib/courseDispatch';
 
 interface CartItemRowProps {
   item: CartItem;
   onUpdateQuantity: (lineId: string, delta: number) => void;
   onUpdateNote: (lineId: string, note: string) => void;
+  showCourseBadge?: boolean;
+  onUpdateCourse?: (lineId: string, course: CourseNumber) => void;
 }
+
+const COURSE_STYLE: Record<CourseNumber, string> = {
+  1: 'bg-emerald-100 text-emerald-800 border-emerald-200 hover:bg-emerald-200',
+  2: 'bg-amber-100 text-amber-800 border-amber-200 hover:bg-amber-200',
+  3: 'bg-violet-100 text-violet-800 border-violet-200 hover:bg-violet-200',
+};
 
 export const CartItemRow: React.FC<CartItemRowProps> = React.memo(({
   item,
   onUpdateQuantity,
   onUpdateNote,
+  showCourseBadge = false,
+  onUpdateCourse,
 }) => {
   const t = useT();
+  const course = itemCourse(item);
   return (
     <div className="bg-brand-50/60 p-2.5 rounded-2xl border border-brand-200/70 space-y-1.5">
       <div className="flex justify-between items-center">
         <div className="flex-1 pr-2">
-          <p className="font-semibold text-xs text-slate-900">
-            {item.product.name}
-            {/* Kassir tasdiqlashdan oldin tekshira olishi uchun. */}
-            <TakeawayTag item={item} className="ml-1.5" />
-          </p>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <p className="font-semibold text-xs text-slate-900">
+              {item.product.name}
+              {/* Kassir tasdiqlashdan oldin tekshira olishi uchun. */}
+              <TakeawayTag item={item} className="ml-1.5" />
+            </p>
+            {showCourseBadge && onUpdateCourse && (
+              <button
+                type="button"
+                onClick={() => onUpdateCourse(item.lineId, nextCourse(course))}
+                className={`px-1.5 py-0.5 rounded-md border text-[10px] font-bold leading-none transition-colors cursor-pointer ${COURSE_STYLE[course]}`}
+              >
+                {t('cart.courseBadge', { n: course })}
+              </button>
+            )}
+          </div>
           <p className="text-[11px] text-brand-600 font-semibold tabular-nums mt-0.5">
             {((Number(item.product.price) || 0) * (Number(item.quantity) || 1)).toLocaleString()} {t('common.currency')}
           </p>

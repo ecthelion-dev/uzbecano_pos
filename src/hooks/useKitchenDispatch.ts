@@ -2,6 +2,7 @@ import { useCallback, useState, type MutableRefObject, type Dispatch, type SetSt
 import type { CartItem, DBOrder, DBWaiter, KitchenSlipData } from '../types';
 import { orderTotals, parsePromoTerms, type PromoTerms } from '../lib/promo';
 import { cartLineToOrderItem, removeItemPatch, sentItemToOrderItem, type OutgoingOrderItem } from '../lib/orderItems';
+import { partitionCartForDispatch, type CourseNumber } from '../lib/courseDispatch';
 import { createExclusive } from '../lib/exclusive';
 import { decideFromStatus } from '../lib/syncQueue';
 import { writeCafeJson, readGlobalText } from '../lib/storage';
@@ -142,11 +143,13 @@ export function useKitchenDispatch(params: UseKitchenDispatchParams) {
    * oshxonaga qog'oz chiqmaydi: kassir "To'lov va yopish" ni bosgan, "Tasdiqlash"
    * ni emas, ya'ni oshpazga buyruq berilmagan.
    */
-  const sendToKitchen = useCallback(async (opts?: { printSlip?: boolean }) => {
+  const sendToKitchen = useCallback(async (opts?: { printSlip?: boolean; targetCourse?: CourseNumber; sendAll?: boolean }) => {
     if (cart.length === 0) return;
+    const { course, toSend, remaining } = partitionCartForDispatch(cart, opts);
+    if (toSend.length === 0) return;
     setApiError(null);
     try {
-      const newItems = cart.map(cartLineToOrderItem);
+      const newItems = toSend.map(cartLineToOrderItem);
       let updatedOrders = [...ordersRef.current];
 
       let kitchenOrderId = '';
@@ -204,7 +207,12 @@ export function useKitchenDispatch(params: UseKitchenDispatchParams) {
         };
       } else {
         const draftPromo = tableDraftPromos[selectedTable] || null;
-        const sub = draftSubtotal;
+        // Faqat HOZIR yuborilayotgan navbat summasi hisoblanadi; kutishda qolgan
+        // 2-navbat taomlari hali buyurtmaga kirmagan.
+        const sub = toSend.reduce(
+          (sum, item) => sum + (Number(item.product.price) || 0) * (Number(item.quantity) || 1),
+          0,
+        );
         const { serviceFee: fee, discount, total: tot } = orderTotals(sub, serviceFeePercent, draftPromo);
         const cafeId = readGlobalText('cafeId') || DEFAULT_CAFE_ID;
         const newOrderObj: {
@@ -269,7 +277,7 @@ export function useKitchenDispatch(params: UseKitchenDispatchParams) {
         setStorageBlockingError(t('storage.writeFailed'));
         return;
       }
-      setTableCarts((prev) => ({ ...prev, [selectedTable]: [] }));
+      setTableCarts((prev) => ({ ...prev, [selectedTable]: remaining }));
       await sendToServer();
 
       /*
@@ -295,8 +303,12 @@ export function useKitchenDispatch(params: UseKitchenDispatchParams) {
         });
       }
 
-      setToastMessage(t('toast.sentToKitchen'));
-      setTimeout(() => setToastMessage(null), 2500);
+      setToastMessage(
+        remaining.length > 0
+          ? t('toast.courseSentHeld', { course, count: remaining.length })
+          : t('toast.sentToKitchen'),
+      );
+      setTimeout(() => setToastMessage(null), remaining.length > 0 ? 3500 : 2500);
     } catch (err: any) {
       setApiError(`Ulanish xatosi: ${err.message || err}`);
     }
@@ -331,7 +343,8 @@ export function useKitchenDispatch(params: UseKitchenDispatchParams) {
   // (`idle` ni qaytaramiz; ref'dan o'qish React qoidasiga zid).
   const [exclusive] = useState(createExclusive);
   const handleSendToKitchen = useCallback(
-    (opts?: { printSlip?: boolean }) => exclusive(() => sendToKitchen(opts)),
+    (opts?: { printSlip?: boolean; targetCourse?: CourseNumber; sendAll?: boolean }) =>
+      exclusive(() => sendToKitchen(opts)),
     [exclusive, sendToKitchen],
   );
 

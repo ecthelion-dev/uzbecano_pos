@@ -102,6 +102,11 @@ export const ru: Record<TranslationKey, string> = {
   'modifier.takeaway': 'С собой',
   'modifier.takeawayHint': 'Заберут с собой — кухня упакует',
   'cart.takeaway': 'С СОБОЙ',
+  'cart.courseBadge': '{n}-подача',
+  'cart.courseNow': '{n}-подача · Отправится сейчас',
+  'cart.courseHeld': '{n}-подача · В ожидании',
+  'cart.sendCourse': 'Отправить {n}-подачу',
+  'cart.sendNowShort': 'Отправить',
   'cart.discount': "Скидка ({code}):",
   'promo.placeholder': "Промокод",
   'promo.apply': "Применить",
@@ -454,6 +459,7 @@ export const ru: Record<TranslationKey, string> = {
 
   // ── Уведомления ─────────────────────────────────────────────────────
   'toast.sentToKitchen': 'Заказ отправлен на кухню!',
+  'toast.courseSentHeld': '{course}-подача отправлена на кухню! ({count} в ожидании)',
   'toast.receiptQueued': 'Чек отправлен на принтер кассы',
   'toast.tillClosedReceipt': 'Касса не запущена — чек сейчас не напечатается. Он выйдет, когда кассу откроют.',
   'toast.tillClosedKitchen': 'Касса не запущена — бегунок сейчас не напечатается. Он выйдет, когда кассу откроют.',

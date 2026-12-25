@@ -115,6 +115,11 @@ export const uz = {
   'modifier.takeaway': 'Saboy',
   'modifier.takeawayHint': "Uyga olib ketiladi — oshxona idishga soladi",
   'cart.takeaway': 'SABOY',
+  'cart.courseBadge': '{n}-navbat',
+  'cart.courseNow': '{n}-navbat · Hozir yuboriladi',
+  'cart.courseHeld': '{n}-navbat · Kutishda',
+  'cart.sendCourse': '{n}-navbatni yuborish',
+  'cart.sendNowShort': 'Yuborish',
   'cart.discount': "Chegirma ({code}):",
   'promo.placeholder': "Promokod",
   'promo.apply': "Qo'llash",
@@ -468,6 +473,7 @@ export const uz = {
 
   // ── Bildirishnomalar ────────────────────────────────────────────────
   'toast.sentToKitchen': 'Buyurtma oshxonaga yuborildi!',
+  'toast.courseSentHeld': '{course}-navbat oshxonaga yuborildi! ({count} ta taom kutishda)',
   'toast.receiptQueued': 'Chek kassa printeriga yuborildi',
   'toast.tillClosedReceipt': "Kassa ilovasi ochiq emas — chek hozir chiqmaydi. Kassa ochilganda chiqadi.",
   'toast.tillClosedKitchen': "Kassa ilovasi ochiq emas — kvitansiya hozir chiqmaydi. Kassa ochilganda chiqadi.",

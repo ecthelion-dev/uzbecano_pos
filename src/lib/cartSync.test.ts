@@ -138,6 +138,19 @@ describe('borib-kelish', () => {
     expect(back[1].product.price).toBe(45000);
     expect(back.map((c) => c.quantity)).toEqual([2, 1]);
   });
+
+  it('kutishdagi 2-navbat va 3-navbat boshqa qurilmaga o‘tganda ham saqlanib qoladi', () => {
+    const original = [
+      line({ lineId: 'c1', course: 1 }),
+      line({ lineId: 'c2', course: 2 }),
+      line({ lineId: 'c3', course: 3 }),
+    ];
+    const back = holdLinesToCart(cartToHoldLines(original), [OSH, CHOY]);
+
+    expect(back[0].course).toBeUndefined();
+    expect(back[1].course).toBe(2);
+    expect(back[2].course).toBe(3);
+  });
 });
 
 describe('belgidagi savatni o‘qish', () => {

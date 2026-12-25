@@ -150,7 +150,7 @@ export const POSCartSidebar: React.FC<POSCartSidebarProps> = ({
                             <button
                               type="button"
                               onClick={() => onSendToKitchen(group.course)}
-                              className="px-2 py-0.5 rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-[10px] font-bold cursor-pointer transition-colors"
+                              className="px-3.5 py-1.5 rounded-xl bg-brand-50 hover:bg-brand-100 active:scale-95 text-brand-700 border border-brand-300 text-xs font-extrabold cursor-pointer transition-all shrink-0 shadow-xs"
                             >
                               ▶ {t('cart.sendNowShort')}
                             </button>

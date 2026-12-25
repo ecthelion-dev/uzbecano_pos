@@ -1,7 +1,8 @@
-import React from 'react';
-import { ArrowLeft, ScanBarcode, Search, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowLeft, ArrowUpDown, Check, ChevronLeft, ChevronRight, GripVertical, ScanBarcode, Search, X } from 'lucide-react';
 import { CategoryCard } from './CategoryCard';
 import { ProductCard } from './ProductCard';
+import { moveCategory } from '../lib/categoryOrder';
 import type { DBCategory, DBProduct } from '../types';
 
 export interface POSMenuViewProps {
@@ -22,6 +23,8 @@ export interface POSMenuViewProps {
   onAddToCart: (product: DBProduct) => void;
   /** Tovar shtrix-kodini kamera bilan skanerlash oynasini ochadi. */
   onOpenBarcodeScanner: () => void;
+  /** Kategoriyalar tartibini o'zgartirish (sudrash yoki strelkalar bilan). */
+  onReorderCategories?: (ordered: DBCategory[]) => void;
 }
 
 export const POSMenuView: React.FC<POSMenuViewProps> = ({
@@ -41,7 +44,19 @@ export const POSMenuView: React.FC<POSMenuViewProps> = ({
   onSelectCategory,
   onAddToCart,
   onOpenBarcodeScanner,
+  onReorderCategories,
 }) => {
+  const [isReordering, setIsReordering] = useState(false);
+  const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
+  const onCategoriesGrid = !selectedCategoryName && !searchQuery;
+  const canReorder = Boolean(onReorderCategories) && onCategoriesGrid && allCategories.length > 1;
+  const sorting = isReordering && canReorder;
+
+  const move = (from: number, to: number) => {
+    if (!onReorderCategories || from === to || to < 0 || to >= allCategories.length) return;
+    onReorderCategories(moveCategory(allCategories, from, to));
+  };
+
   return (
     <div className="flex-1 flex flex-col gap-2.5 sm:gap-4 overflow-hidden min-h-0">
       <div className="p-0 sm:px-3.5 sm:py-2 sm:bg-white rounded-2xl border-0 sm:border sm:border-slate-200 sm:shadow-sm flex items-center justify-between gap-2 sm:gap-4 shrink-0">
@@ -109,23 +124,46 @@ export const POSMenuView: React.FC<POSMenuViewProps> = ({
           </button>
         )}
 
-        {/* Qadoqlangan tovarni shtrix-kod bilan topish: kamera oynasini ochadi */}
-        <button
-          type="button"
-          onClick={onOpenBarcodeScanner}
-          title={t('menu.scanBarcode')}
-          aria-label={t('menu.scanBarcode')}
-          className={`${
-            showMobileSearch ? 'hidden sm:flex' : 'flex'
-          } items-center justify-center gap-2 w-11 h-11 sm:h-9 sm:w-auto sm:px-3.5 shrink-0 rounded-xl bg-white text-slate-600 border border-slate-200 shadow-2xs hover:bg-slate-50 hover:text-brand-700 active:scale-95 transition-all cursor-pointer`}
-        >
-          <ScanBarcode className="w-5 h-5 sm:w-4 sm:h-4" />
-          <span className="hidden sm:inline text-xs font-bold">{t('menu.scanBarcode')}</span>
-        </button>
+        <div className={`${showMobileSearch ? 'hidden sm:flex' : 'flex'} items-center gap-2 shrink-0`}>
+          {/* Kategoriyalarni qo'lda tartiblash (sudrash + strelkalar) */}
+          {canReorder && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsReordering((prev) => !prev);
+                setDraggingIndex(null);
+              }}
+              title={sorting ? t('menu.sortDone') : t('menu.sortCategories')}
+              aria-label={sorting ? t('menu.sortDone') : t('menu.sortCategories')}
+              className={`flex items-center justify-center gap-1.5 w-11 h-11 sm:h-9 sm:w-auto sm:px-3.5 shrink-0 rounded-xl border shadow-2xs active:scale-95 transition-all cursor-pointer ${
+                sorting
+                  ? 'bg-brand-500 text-white border-brand-500 hover:bg-brand-600'
+                  : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-brand-700'
+              }`}
+            >
+              {sorting ? <Check className="w-4 h-4" /> : <ArrowUpDown className="w-4 h-4" />}
+              <span className="hidden sm:inline text-xs font-bold">
+                {sorting ? t('menu.sortDone') : t('menu.sortCategories')}
+              </span>
+            </button>
+          )}
+
+          {/* Qadoqlangan tovarni shtrix-kod bilan topish: kamera oynasini ochadi */}
+          <button
+            type="button"
+            onClick={onOpenBarcodeScanner}
+            title={t('menu.scanBarcode')}
+            aria-label={t('menu.scanBarcode')}
+            className="flex items-center justify-center gap-2 w-11 h-11 sm:h-9 sm:w-auto sm:px-3.5 shrink-0 rounded-xl bg-white text-slate-600 border border-slate-200 shadow-2xs hover:bg-slate-50 hover:text-brand-700 active:scale-95 transition-all cursor-pointer"
+          >
+            <ScanBarcode className="w-5 h-5 sm:w-4 sm:h-4" />
+            <span className="hidden sm:inline text-xs font-bold">{t('menu.scanBarcode')}</span>
+          </button>
+        </div>
       </div>
 
       {/* Dynamic Categories / Products Grid */}
-      {!selectedCategoryName && !searchQuery ? (
+      {onCategoriesGrid ? (
         /* STEP 1: Categories View */
         <div className="flex-1 overflow-y-auto pr-1 pt-2.5 p-1 pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:pb-1 min-h-0">
           {allCategories.length === 0 ? (
@@ -134,13 +172,62 @@ export const POSMenuView: React.FC<POSMenuViewProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5 sm:gap-3.5">
-              {allCategories.map((cat) => (
-                <CategoryCard
+              {allCategories.map((cat, idx) => (
+                <div
                   key={cat.id || cat.name}
-                  category={cat}
-                  count={categoryCounts[cat.name] || 0}
-                  onSelect={onSelectCategory}
-                />
+                  draggable={sorting}
+                  onDragStart={(e) => {
+                    if (!sorting) return;
+                    setDraggingIndex(idx);
+                    e.dataTransfer.effectAllowed = 'move';
+                  }}
+                  onDragOver={(e) => {
+                    if (!sorting) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                  }}
+                  onDrop={(e) => {
+                    if (!sorting) return;
+                    e.preventDefault();
+                    if (draggingIndex !== null) move(draggingIndex, idx);
+                    setDraggingIndex(null);
+                  }}
+                  onDragEnd={() => setDraggingIndex(null)}
+                  className={`relative rounded-2xl transition-all ${
+                    sorting ? 'ring-2 ring-brand-400/70 cursor-grab active:cursor-grabbing' : ''
+                  } ${draggingIndex === idx ? 'opacity-40 scale-95' : ''}`}
+                >
+                  <CategoryCard
+                    category={cat}
+                    count={categoryCounts[cat.name] || 0}
+                    onSelect={sorting ? () => {} : onSelectCategory}
+                  />
+                  {sorting && (
+                    <div className="absolute top-2 left-2 z-20 flex items-center gap-1 bg-white/95 backdrop-blur-xs rounded-xl p-1 shadow-md border border-slate-200">
+                      <GripVertical className="w-3.5 h-3.5 text-slate-400 hidden sm:block" />
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); move(idx, idx - 1); }}
+                        disabled={idx === 0}
+                        title={t('menu.moveLeft')}
+                        aria-label={t('menu.moveLeft')}
+                        className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-brand-500 hover:text-white disabled:opacity-30 disabled:hover:bg-slate-100 disabled:hover:text-slate-700 text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); move(idx, idx + 1); }}
+                        disabled={idx === allCategories.length - 1}
+                        title={t('menu.moveRight')}
+                        aria-label={t('menu.moveRight')}
+                        className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-brand-500 hover:text-white disabled:opacity-30 disabled:hover:bg-slate-100 disabled:hover:text-slate-700 text-slate-700 flex items-center justify-center transition-colors cursor-pointer"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
               ))}
             </div>
           )}

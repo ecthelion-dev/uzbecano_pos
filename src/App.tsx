@@ -41,6 +41,7 @@ import { FrozenCafeScreen } from './components/FrozenCafeScreen';
 import { executePrintReceipt, getPrinterSettings, printReceiptDirect, printKitchenSlipsRouted, printReceiptViaBrowser, getLastPrintError, setReceiptLogo } from './lib/printer';
 import { extractKitchenSections } from './lib/kitchenRouting';
 import { defaultCourseForProduct, itemCourse, type CourseNumber } from './lib/courseDispatch';
+import { applyCategoryOrder } from './lib/categoryOrder';
 import { orderTotals, parsePromoTerms } from './lib/promo';
 import { getDeviceId } from './lib/deviceId';
 import { tableState } from './lib/floorPlan';
@@ -108,6 +109,9 @@ export default function App() {
   const [selectedCategoryName, setSelectedCategoryName] = useState<string | null>(null);
 
   const [categoriesData, setCategoriesData] = useState<DBCategory[]>([]);
+  const [categoryOrder, setCategoryOrder] = useState<string[]>(() =>
+    readCafeJson<string[]>(resolveActiveCafeId(), 'category_order', []),
+  );
   const [products, setProducts] = useState<DBProduct[]>([]);
   const [orders, setOrders] = useState<DBOrder[]>([]);
   // The cafe's own floor plan. It used to be twenty names compiled into the
@@ -1270,8 +1274,26 @@ export default function App() {
         });
       }
     });
-    return Array.from(map.values());
-  }, [categoriesData, products]);
+    return applyCategoryOrder(Array.from(map.values()), categoryOrder);
+  }, [categoriesData, products, categoryOrder]);
+
+  const handleReorderCategories = useCallback((ordered: DBCategory[]) => {
+    const cafeId = getActiveCafeId();
+    const ids = ordered.map((c) => c.id || c.name);
+    setCategoryOrder(ids);
+    writeCafeJson(cafeId, 'category_order', ids);
+
+    // Rahbar (cafe_admin / platform_admin) kirgan bo'lsa serverdagi tartibni
+    // ham yangilaymiz — shunda hamma qurilma va QR menyu ham o'sha tartibga o'tadi.
+    const role = currentWaiter?.role;
+    if (!isOfflineMode && (role === 'cafe_admin' || role === 'platform_admin')) {
+      fetch(`${API_BASE_URL}/api/categories`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+        body: JSON.stringify({ ids, cafeId }),
+      }).catch(() => {});
+    }
+  }, [getActiveCafeId, currentWaiter?.role, isOfflineMode, getAuthHeaders]);
 
   // Product counts per category
   useEffect(() => { ordersRef.current = orders; }, [orders]);
@@ -2346,6 +2368,7 @@ export default function App() {
               }}
               onOpenMobileSearch={() => setShowMobileSearch(true)}
               onSelectCategory={handleSelectCategory}
+              onReorderCategories={handleReorderCategories}
               onAddToCart={handleAddToCart}
               onOpenBarcodeScanner={() => setShowBarcodeScanner(true)}
             />

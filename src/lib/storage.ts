@@ -35,6 +35,7 @@ export const CAFE_KEYS = [
   'carts',
   'cash_transactions',
   'categories',
+  'category_order',
   'debt_customers',
   'draft_promos',
   'is_frozen',
@@ -320,6 +321,7 @@ export const OPERATIONAL_KEYS = [
 export const PRESERVED_KEYS = [
   'address',
   'categories',
+  'category_order',
   'is_frozen',
   'logo',
   'name',

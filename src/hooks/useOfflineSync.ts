@@ -49,9 +49,13 @@ export function useOfflineSync({
     const failed = readCafeJson<SyncQueueItem[]>(cafeId, 'sync_failed', []);
     if (!Array.isArray(failed) || failed.length === 0) return;
     const queue = readCafeJson<SyncQueueItem[]>(cafeId, 'sync_queue', []);
-    const queuedOk = writeCafeJson(cafeId, 'sync_queue', [...(Array.isArray(queue) ? queue : []), ...failed]);
-    if (queuedOk) writeCafeJson(cafeId, 'sync_failed', []);
-  }, [getActiveCafeId]);
+    const merged = [...(Array.isArray(queue) ? queue : []), ...failed];
+    const ok = writeCafeJsonMany(cafeId, [
+      { key: 'sync_queue', value: merged },
+      { key: 'sync_failed', value: [] },
+    ]);
+    if (ok) refreshUnsynced();
+  }, [getActiveCafeId, refreshUnsynced]);
 
   const shiftBacklog: SyncVerdict = useMemo(() => {
     const empty: SyncVerdict = { total: 0, incomplete: false, stuck: false, waitingMinutes: 0 };
@@ -349,12 +353,27 @@ export function useOfflineSync({
     refreshUnsynced();
     const interval = setInterval(() => { void syncOfflineOrders(); }, 10000);
     const onOnline = () => { void syncOfflineOrders(); };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void syncOfflineOrders();
+      }
+    };
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (readSyncQueue(getActiveCafeId()).length > 0) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
     window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('beforeunload', onBeforeUnload);
     return () => {
       clearInterval(interval);
       window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('beforeunload', onBeforeUnload);
     };
-  }, [syncOfflineOrders, refreshUnsynced]);
+  }, [syncOfflineOrders, refreshUnsynced, readSyncQueue, getActiveCafeId]);
 
   return {
     readSyncQueue,

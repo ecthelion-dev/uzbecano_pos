@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Receipt, Search, Printer, ChevronRight, Calendar, Clock, RotateCcw, Utensils, AlertTriangle, PenLine, User, Banknote, CreditCard, Shuffle } from 'lucide-react';
+import { ArrowLeft, Receipt, Search, Printer, ChevronRight, Calendar, Clock, RotateCcw, Utensils, AlertTriangle, PenLine, User, Banknote, CreditCard, Shuffle } from 'lucide-react';
 import { DBOrder, DebtPaymentEntry } from '../types';
 import { useT } from '../lib/i18n/LanguageProvider';
 import { TakeawayTag } from './TakeawayTag';
@@ -241,8 +241,10 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
    * Oldin bitta oynada ikki xil "ortga" yo'li bor edi: sarlavhadagi × ham,
    * "Ro'yxatga qaytish" tugmasi ham. Birinchisi chekni yopardi, ikkinchisi
    * faqat ro'yxatga qaytarardi — kassir nima bosishidan qat'i nazar
-   * natijani oldindan bashorat qila olmasdi. Endi × har doim bir pog'ona
-   * orqaga oladi: chekda ro'yxatga, ro'yxatda esa oynani yopadi.
+   * natijani oldindan bashorat qila olmasdi. Endi tugma bitta va har doim
+   * bir pog'ona orqaga oladi: chekda "Orqaga" (ro'yxatga), ro'yxatda ×
+   * (oynani yopadi). Chekda × qolmaydi — u ro'yxatga qaytarishi
+   * ko'rinishidan bilinmasdi.
    *
    * Fon ustiga bosish ham aynan shu ishni qiladi: u "bekor qilish" deb
    * o'qiladi, demak xuddi shu tugma bilan bir xil bo'lishi kerak.
@@ -295,6 +297,16 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
 
   if (!show) return null;
 
+  const isDebtOrder = selectedArchiveOrder?.paymentMethod === 'qarz';
+  const debtPayments = Array.isArray(selectedArchiveOrder?.debtPayments)
+    ? selectedArchiveOrder.debtPayments
+    : [];
+  const debtPaidSoFar = debtPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const debtRemaining = Math.max(0, (selectedArchiveOrder?.total || 0) - debtPaidSoFar);
+  // Qarz cheki keng ekranda ikki ustun: chek va qarz bitta ustunda past
+  // kassa ekraniga sig'masdi, tugmalar pastda ko'rinmay qolardi.
+  const receiptWidthClass = isDebtOrder ? 'max-w-md md:max-w-4xl' : 'max-w-md';
+
   return (
     <div onClick={handleDismiss} className="fixed inset-0 bg-slate-900/70 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 z-50 animate-fadeIn">
       <div
@@ -305,9 +317,21 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
         {/* Header Bar */}
         <div className="flex items-center justify-between border-b border-slate-100 pb-3 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="bg-brand-50 p-2 sm:p-2.5 rounded-2xl text-brand-500 border border-brand-100 shrink-0">
-              <Receipt className="w-5 h-5 sm:w-6 sm:h-6" />
-            </div>
+            {selectedArchiveOrder ? (
+              <button
+                type="button"
+                onClick={handleDismiss}
+                title={t('archive.backToList')}
+                className="min-h-11 px-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 hover:text-slate-900 flex items-center gap-2 font-bold text-sm transition-colors cursor-pointer shrink-0"
+              >
+                <ArrowLeft className="w-5 h-5" aria-hidden="true" />
+                {t('common.back')}
+              </button>
+            ) : (
+              <div className="bg-brand-50 p-2 sm:p-2.5 rounded-2xl text-brand-500 border border-brand-100 shrink-0">
+                <Receipt className="w-5 h-5 sm:w-6 sm:h-6" />
+              </div>
+            )}
             <div>
               <h3 className="font-bold text-base sm:text-lg text-slate-900 leading-tight">
                 {t('archive.title')}
@@ -317,308 +341,304 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
               </p>
             </div>
           </div>
-          <button
-            onClick={handleDismiss}
-            aria-label={selectedArchiveOrder ? t('archive.backToList') : t('common.close')}
-            title={selectedArchiveOrder ? t('archive.backToList') : t('common.close')}
-            className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center font-bold text-lg transition-colors cursor-pointer shrink-0"
-          >
-            ×
-          </button>
+          {!selectedArchiveOrder && (
+            <button
+              onClick={handleDismiss}
+              aria-label={t('common.close')}
+              title={t('common.close')}
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-slate-800 flex items-center justify-center font-bold text-lg transition-colors cursor-pointer shrink-0"
+            >
+              ×
+            </button>
+          )}
         </div>
 
         {selectedArchiveOrder ? (
           /* SINGLE RECEIPT PREVIEW VIEW */
-          <div className="flex flex-col gap-3 flex-1 overflow-y-auto pr-1">
-            <div
-              id="printable-receipt"
-              className={`${
-                selectedArchiveOrder.paymentMethod === 'qarz'
-                  ? 'bg-rose-50/90 border-2 border-rose-300 shadow-md shadow-rose-100 ring-2 ring-rose-100/50'
-                  : 'bg-amber-50/50 border-2 border-amber-200/80 shadow-sm'
-              } p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl font-mono text-xs sm:text-sm text-slate-800 space-y-2.5 sm:space-y-3 max-w-md mx-auto transition-all`}
-            >
-              <div className="text-center space-y-1.5 border-b-2 border-dashed border-slate-400 pb-3">
-                <div className="flex flex-col items-center justify-center gap-1">
-                  {cafeLogo ? (
-                    <img src={cafeLogo} alt={cafeName} className="w-12 h-12 rounded-xl object-contain mx-auto" />
-                  ) : (
-                    <img src="/receipt-logo.png" alt="INCOME" className="w-10 h-10 object-contain mx-auto" />
-                  )}
-                  <h4 className="font-bold text-2xl text-slate-900 tracking-wider uppercase">{cafeName || 'INCOME RESTORAN'}</h4>
-                </div>
-                {receiptHeader && (
-                  <p className="text-xs text-brand-700 font-bold">{receiptHeader}</p>
-                )}
-                {cafeAddress && (
-                  <p className="text-xs text-slate-600 font-medium">{cafeAddress}</p>
-                )}
-                {cafePhone && (
-                  <p className="text-xs text-slate-600 font-medium">{cafePhone.startsWith('Tel') ? cafePhone : `Tel: ${cafePhone}`}</p>
-                )}
-                <p className="text-xs text-slate-600 font-semibold">{t('archive.closedReceipt')}{selectedArchiveOrder.id.slice(-6)}</p>
-                {selectedArchiveOrder.closedAt && (
-                  <p className="text-xs text-slate-600 font-medium">Sana: {formatDateClock(selectedArchiveOrder.closedAt)}</p>
-                )}
-                <p className="text-xs text-slate-900 font-bold mt-0.5">
-                  {/* closedBy — serverda qayd etilgan, to'lovni qabul qilgan
-                      xodim. Ilgari bu yerda `currentWaiter` zaxira sifatida
-                      turardi va har bir eski chekka hozir kassada turgan
-                      odamning nomini yozib qo'yardi. Ma'lum bo'lmasa ochiq
-                      aytiladi, taxmin qilinmaydi. */}
-                  {t('archive.waiterLabel')}{' '}
-                  {selectedArchiveOrder.closedBy || selectedArchiveOrder.waiterName || t('archive.unknown')}
-                </p>
-              </div>
-
-              {(() => {
-                const isDebt = selectedArchiveOrder.paymentMethod === 'qarz';
-                const payments = Array.isArray(selectedArchiveOrder.debtPayments)
-                  ? selectedArchiveOrder.debtPayments
-                  : [];
-                const paidSoFar = payments.reduce((s: number, p: any) => s + (Number(p.amount) || 0), 0);
-                const remainingDebt = Math.max(0, (selectedArchiveOrder.total || 0) - paidSoFar);
-
-                return (
-                  <>
-                    <div className="flex justify-between items-center text-sm font-semibold text-slate-800 border-b-2 border-dashed border-slate-400 pb-2.5">
-                      <span className="font-bold text-lg text-slate-900">{selectedArchiveOrder.tableNumber}</span>
-                      {selectedArchiveOrder.refunded ? (
-                        <span className="bg-rose-100 text-rose-800 px-3 py-0.5 rounded-xl font-bold text-xs">{t('archive.refunded')}</span>
-                      ) : isDebt ? (
-                        <span className="bg-rose-100 text-rose-800 border border-rose-300 px-3 py-0.5 rounded-xl font-bold text-xs flex items-center gap-1">
-                          <Clock className="w-3.5 h-3.5 text-rose-600" />
-                          <span>{t('payment.debt')}</span>
-                        </span>
+          <div className="flex flex-col gap-3 flex-1 min-h-0">
+            <div className="flex-1 min-h-0 overflow-y-auto">
+              <div className={`${receiptWidthClass} mx-auto w-full p-1 grid gap-3 items-start ${isDebtOrder ? 'md:grid-cols-2 md:gap-4' : ''}`}>
+                <div
+                  id="printable-receipt"
+                  className={`${
+                    selectedArchiveOrder.paymentMethod === 'qarz'
+                      ? 'bg-rose-50/90 border-2 border-rose-300 shadow-md shadow-rose-100 ring-2 ring-rose-100/50'
+                      : 'bg-amber-50/50 border-2 border-amber-200/80 shadow-sm'
+                  } p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl font-mono text-xs sm:text-sm text-slate-800 space-y-2.5 sm:space-y-3 min-w-0 transition-all`}
+                >
+                  <div className="text-center space-y-1.5 border-b-2 border-dashed border-slate-400 pb-3">
+                    <div className="flex flex-col items-center justify-center gap-1">
+                      {cafeLogo ? (
+                        <img src={cafeLogo} alt={cafeName} className="w-12 h-12 rounded-xl object-contain mx-auto" />
                       ) : (
-                        <span className="bg-emerald-100 text-emerald-800 px-3 py-0.5 rounded-xl font-bold text-xs">{t('archive.paid')}</span>
+                        <img src="/receipt-logo.png" alt="INCOME" className="w-10 h-10 object-contain mx-auto" />
                       )}
+                      <h4 className="font-bold text-2xl text-slate-900 tracking-wider uppercase">{cafeName || 'INCOME RESTORAN'}</h4>
                     </div>
+                    {receiptHeader && (
+                      <p className="text-xs text-brand-700 font-bold">{receiptHeader}</p>
+                    )}
+                    {cafeAddress && (
+                      <p className="text-xs text-slate-600 font-medium">{cafeAddress}</p>
+                    )}
+                    {cafePhone && (
+                      <p className="text-xs text-slate-600 font-medium">{cafePhone.startsWith('Tel') ? cafePhone : `Tel: ${cafePhone}`}</p>
+                    )}
+                    <p className="text-xs text-slate-600 font-semibold">{t('archive.closedReceipt')}{selectedArchiveOrder.id.slice(-6)}</p>
+                    {selectedArchiveOrder.closedAt && (
+                      <p className="text-xs text-slate-600 font-medium">Sana: {formatDateClock(selectedArchiveOrder.closedAt)}</p>
+                    )}
+                    <p className="text-xs text-slate-900 font-bold mt-0.5">
+                      {/* closedBy — serverda qayd etilgan, to'lovni qabul qilgan
+                          xodim. Ilgari bu yerda `currentWaiter` zaxira sifatida
+                          turardi va har bir eski chekka hozir kassada turgan
+                          odamning nomini yozib qo'yardi. Ma'lum bo'lmasa ochiq
+                          aytiladi, taxmin qilinmaydi. */}
+                      {t('archive.waiterLabel')}{' '}
+                      {selectedArchiveOrder.closedBy || selectedArchiveOrder.waiterName || t('archive.unknown')}
+                    </p>
+                  </div>
 
-                    {/* Qarzdorlik ma'lumotlari kartasi */}
-                    {isDebt && (
-                      <div className="bg-rose-50 border border-rose-200 p-3.5 rounded-2xl text-xs space-y-2 font-sans">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-rose-900 flex items-center gap-1.5 text-sm">
-                            <Clock className="w-4 h-4 text-rose-600" /> {t('archive.debtDetails')}
-                          </span>
-                          <span className="bg-rose-100 text-rose-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-rose-300">
-                            {paidSoFar > 0 ? t('archive.debtPartialPaid') : t('archive.debtUnpaid')}
-                          </span>
-                        </div>
-                        <div className="grid grid-cols-2 gap-2 text-slate-700">
-                          <div>
-                            <span className="text-slate-400 block text-[10px]">{t('archive.debtCustomer')}</span>
-                            <strong className="text-slate-900 font-bold">{selectedArchiveOrder.debtCustomerName || t('archive.debtCustomerDefault')}</strong>
-                            {selectedArchiveOrder.debtCustomerPhone && (
-                              <p className="text-slate-500 font-medium text-[11px]">{selectedArchiveOrder.debtCustomerPhone}</p>
-                            )}
-                          </div>
-                          {selectedArchiveOrder.debtDueDate && (
-                            <div>
-                              <span className="text-slate-400 block text-[10px]">{t('archive.debtDueDate')}</span>
-                              <strong className="text-slate-900 font-bold">{new Date(selectedArchiveOrder.debtDueDate).toLocaleDateString()}</strong>
+                  <div className="flex justify-between items-center text-sm font-semibold text-slate-800 border-b-2 border-dashed border-slate-400 pb-2.5">
+                    <span className="font-bold text-lg text-slate-900">{selectedArchiveOrder.tableNumber}</span>
+                    {selectedArchiveOrder.refunded ? (
+                      <span className="bg-rose-100 text-rose-800 px-3 py-0.5 rounded-xl font-bold text-xs">{t('archive.refunded')}</span>
+                    ) : isDebtOrder ? (
+                      <span className="bg-rose-100 text-rose-800 border border-rose-300 px-3 py-0.5 rounded-xl font-bold text-xs flex items-center gap-1">
+                        <Clock className="w-3.5 h-3.5 text-rose-600" />
+                        <span>{t('payment.debt')}</span>
+                      </span>
+                    ) : (
+                      <span className="bg-emerald-100 text-emerald-800 px-3 py-0.5 rounded-xl font-bold text-xs">{t('archive.paid')}</span>
+                    )}
+                  </div>
+
+                  {selectedArchiveOrder.refunded && selectedArchiveOrder.refundReason && (
+                      <div className="bg-rose-50 border border-rose-200 p-2.5 rounded-2xl text-xs text-rose-800 font-bold">
+                        <AlertTriangle className="w-3.5 h-3.5 inline mr-1" />{t('archive.refundReasonLabel')} {selectedArchiveOrder.refundReason}
+                      </div>
+                  )}
+
+                  <div className="space-y-2 border-b-2 border-dashed border-slate-400 pb-3 pt-1">
+                    {(() => {
+                      let items: any[] = [];
+                      try {
+                        items = typeof selectedArchiveOrder.items === 'string' ? JSON.parse(selectedArchiveOrder.items) : (selectedArchiveOrder.items || []);
+                      } catch {
+                        items = [];
+                      }
+
+                      return items.length === 0 ? (
+                        <p className="text-center text-xs text-slate-400 py-2">{t('archive.noItems')}</p>
+                      ) : (
+                        items.map((item: any, idx: number) => (
+                          <div key={idx} className="flex justify-between items-start text-xs pb-1.5 border-b border-slate-100 last:border-b-0">
+                            <div className="flex-1 pr-2">
+                              <p className="font-bold text-slate-900 text-sm">
+                                {item.name}
+                                <TakeawayTag item={item} className="ml-1.5" />
+                              </p>
+                              <p className="text-[11px] text-slate-600 font-medium">{item.quantity} x {(item.price || 0).toLocaleString()} {t('common.currency')}</p>
+                              {(item.note || item.notes) && (
+                                <p className="text-[11px] font-semibold text-amber-900 mt-0.5">
+                                  <PenLine className="w-3 h-3 inline mr-0.5" />{item.note || item.notes}
+                                </p>
+                              )}
                             </div>
-                          )}
-                        </div>
-                        {selectedArchiveOrder.debtNote && (
-                          <div className="text-slate-600 bg-white/80 p-2 rounded-xl border border-rose-100 italic text-[11px]">
-                            {t('print.note')}: {selectedArchiveOrder.debtNote}
+                            <span className="font-bold text-slate-900 text-sm">{((item.price || 0) * (item.quantity || 1)).toLocaleString()} {t('common.currency')}</span>
                           </div>
-                        )}
-                        <div className="border-t border-rose-200/60 pt-2 flex items-center justify-between font-semibold">
-                          <span className="text-slate-600">{t('archive.debtTotalBill')}</span>
-                          <span className="text-slate-900 font-bold">{(selectedArchiveOrder.total || 0).toLocaleString()} {t('common.currency')}</span>
-                        </div>
-                        {paidSoFar > 0 && (
-                          <div className="flex items-center justify-between text-emerald-700 font-semibold">
-                            <span>{t('archive.debtPaidAmount')}</span>
-                            <span className="font-bold">+{paidSoFar.toLocaleString()} {t('common.currency')}</span>
-                          </div>
-                        )}
-                        <div className="flex items-center justify-between text-rose-700 font-bold text-sm bg-rose-100/70 p-2 rounded-xl">
-                          <span>{t('archive.debtRemaining')}</span>
-                          <span className="text-base font-extrabold">{remainingDebt.toLocaleString()} {t('common.currency')}</span>
-                        </div>
+                        ))
+                      );
+                    })()}
+                  </div>
 
-                        {payments.length > 0 && (
-                          <div className="space-y-1 pt-1">
-                            <span className="text-[10px] font-bold text-slate-500 block">{t('archive.debtPrevPayments')}</span>
-                            {payments.map((p: any, idx: number) => (
-                              <div key={p.id || idx} className="flex items-center justify-between text-[11px] bg-white/90 px-2 py-1 rounded-lg border border-rose-100">
-                                <span className="text-slate-600">
-                                  {idx + 1}. {p.paidAt ? formatDateClock(new Date(p.paidAt)) : ''} ({p.method === 'karta' ? t('common.card') : t('common.cash')})
-                                </span>
-                                <span className="font-bold text-emerald-700">+{p.amount.toLocaleString()} {t('common.currency')}</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                  <div className="space-y-1.5 border-t-2 border-dashed border-slate-400 pt-2.5 mt-1 text-xs font-medium">
+                    <div className="flex justify-between font-bold text-base text-slate-900 pb-1">
+                      <span>{t('archive.totalPaid')}</span>
+                      <span className="text-xl text-slate-950 font-bold">{(selectedArchiveOrder.total || 0).toLocaleString()} {t('common.currency')}</span>
+                    </div>
+                    {selectedArchiveOrder.paymentMethod === 'aralash' ? (
+                      <>
+                        <div className="flex justify-between text-slate-700 text-xs">
+                          <span className="flex items-center gap-1"><Banknote className="w-3.5 h-3.5" /> {t('common.cashLabel')}</span>
+                          <span className="font-semibold">{(selectedArchiveOrder.cashAmount || 0).toLocaleString()} {t('common.currency')}</span>
+                        </div>
+                        <div className="flex justify-between text-slate-700 text-xs">
+                          <span className="flex items-center gap-1"><CreditCard className="w-3.5 h-3.5" /> {t('common.cardLabel')}</span>
+                          <span className="font-semibold">{(selectedArchiveOrder.cardAmount || 0).toLocaleString()} {t('common.currency')}</span>
+                        </div>
+                      </>
+                    ) : selectedArchiveOrder.paymentMethod === 'qarz' ? (
+                      <div className="flex justify-between text-rose-700 text-xs font-bold">
+                        <span>{t('archive.debtStatus')}</span>
+                        <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {t('archive.debtStatusLabel')}</span>
+                      </div>
+                    ) : (
+                      <div className="flex justify-between text-slate-700 text-xs">
+                        <span>{t('cart.paymentType')}</span>
+                        <span className="font-bold uppercase flex items-center gap-1">
+                          {selectedArchiveOrder.paymentMethod === 'karta'
+                            ? <><CreditCard className="w-3.5 h-3.5" /> {t('common.card')}</>
+                            : <><Banknote className="w-3.5 h-3.5" /> {t('common.cash')}</>}
+                        </span>
                       </div>
                     )}
-                  </>
-                );
-              })()}
-
-              {selectedArchiveOrder.refunded && selectedArchiveOrder.refundReason && (
-                  <div className="bg-rose-50 border border-rose-200 p-2.5 rounded-2xl text-xs text-rose-800 font-bold">
-                    <AlertTriangle className="w-3.5 h-3.5 inline mr-1" />{t('archive.refundReasonLabel')} {selectedArchiveOrder.refundReason}
                   </div>
-              )}
+                </div>
 
-              <div className="space-y-2 border-b-2 border-dashed border-slate-400 pb-3 pt-1 max-h-56 overflow-y-auto pr-1">
-                {(() => {
-                  let items: any[] = [];
-                  try {
-                    items = typeof selectedArchiveOrder.items === 'string' ? JSON.parse(selectedArchiveOrder.items) : (selectedArchiveOrder.items || []);
-                  } catch {
-                    items = [];
-                  }
-
-                  return items.length === 0 ? (
-                    <p className="text-center text-xs text-slate-400 py-2">{t('archive.noItems')}</p>
-                  ) : (
-                    items.map((item: any, idx: number) => (
-                      <div key={idx} className="flex justify-between items-start text-xs pb-1.5 border-b border-slate-100 last:border-b-0">
-                        <div className="flex-1 pr-2">
-                          <p className="font-bold text-slate-900 text-sm">
-                            {item.name}
-                            <TakeawayTag item={item} className="ml-1.5" />
-                          </p>
-                          <p className="text-[11px] text-slate-600 font-medium">{item.quantity} x {(item.price || 0).toLocaleString()} {t('common.currency')}</p>
-                          {(item.note || item.notes) && (
-                            <p className="text-[11px] font-semibold text-amber-900 mt-0.5">
-                              <PenLine className="w-3 h-3 inline mr-0.5" />{item.note || item.notes}
-                            </p>
+                  {/* Qarzdorlik ma'lumotlari kartasi */}
+                  {isDebtOrder && (
+                    <div className="bg-rose-50 border border-rose-200 p-3.5 rounded-2xl text-xs space-y-2 font-sans">
+                      <div className="flex items-center justify-between">
+                        <span className="font-bold text-rose-900 flex items-center gap-1.5 text-sm">
+                          <Clock className="w-4 h-4 text-rose-600" /> {t('archive.debtDetails')}
+                        </span>
+                        <span className="bg-rose-100 text-rose-800 text-[10px] font-bold px-2 py-0.5 rounded-full border border-rose-300">
+                          {debtPaidSoFar > 0 ? t('archive.debtPartialPaid') : t('archive.debtUnpaid')}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 text-slate-700">
+                        <div>
+                          <span className="text-slate-400 block text-[10px]">{t('archive.debtCustomer')}</span>
+                          <strong className="text-slate-900 font-bold">{selectedArchiveOrder.debtCustomerName || t('archive.debtCustomerDefault')}</strong>
+                          {selectedArchiveOrder.debtCustomerPhone && (
+                            <p className="text-slate-500 font-medium text-[11px]">{selectedArchiveOrder.debtCustomerPhone}</p>
                           )}
                         </div>
-                        <span className="font-bold text-slate-900 text-sm">{((item.price || 0) * (item.quantity || 1)).toLocaleString()} {t('common.currency')}</span>
+                        {selectedArchiveOrder.debtDueDate && (
+                          <div>
+                            <span className="text-slate-400 block text-[10px]">{t('archive.debtDueDate')}</span>
+                            <strong className="text-slate-900 font-bold">{new Date(selectedArchiveOrder.debtDueDate).toLocaleDateString()}</strong>
+                          </div>
+                        )}
                       </div>
-                    ))
-                  );
-                })()}
-              </div>
+                      {selectedArchiveOrder.debtNote && (
+                        <div className="text-slate-600 bg-white/80 p-2 rounded-xl border border-rose-100 italic text-[11px]">
+                          {t('print.note')}: {selectedArchiveOrder.debtNote}
+                        </div>
+                      )}
+                      <div className="border-t border-rose-200/60 pt-2 flex items-center justify-between font-semibold">
+                        <span className="text-slate-600">{t('archive.debtTotalBill')}</span>
+                        <span className="text-slate-900 font-bold">{(selectedArchiveOrder.total || 0).toLocaleString()} {t('common.currency')}</span>
+                      </div>
+                      {debtPaidSoFar > 0 && (
+                        <div className="flex items-center justify-between text-emerald-700 font-semibold">
+                          <span>{t('archive.debtPaidAmount')}</span>
+                          <span className="font-bold">+{debtPaidSoFar.toLocaleString()} {t('common.currency')}</span>
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between text-rose-700 font-bold text-sm bg-rose-100/70 p-2 rounded-xl">
+                        <span>{t('archive.debtRemaining')}</span>
+                        <span className="text-base font-extrabold">{debtRemaining.toLocaleString()} {t('common.currency')}</span>
+                      </div>
 
-              <div className="space-y-1.5 border-t-2 border-dashed border-slate-400 pt-2.5 mt-1 text-xs font-medium">
-                <div className="flex justify-between font-bold text-base text-slate-900 pb-1">
-                  <span>{t('archive.totalPaid')}</span>
-                  <span className="text-xl text-slate-950 font-bold">{(selectedArchiveOrder.total || 0).toLocaleString()} {t('common.currency')}</span>
-                </div>
-                {selectedArchiveOrder.paymentMethod === 'aralash' ? (
-                  <>
-                    <div className="flex justify-between text-slate-700 text-xs">
-                      <span className="flex items-center gap-1"><Banknote className="w-3.5 h-3.5" /> {t('common.cashLabel')}</span>
-                      <span className="font-semibold">{(selectedArchiveOrder.cashAmount || 0).toLocaleString()} {t('common.currency')}</span>
+                      {debtPayments.length > 0 && (
+                        <div className="space-y-1 pt-1">
+                          <span className="text-[10px] font-bold text-slate-500 block">{t('archive.debtPrevPayments')}</span>
+                          {debtPayments.map((p: any, idx: number) => (
+                            <div key={p.id || idx} className="flex items-center justify-between text-[11px] bg-white/90 px-2 py-1 rounded-lg border border-rose-100">
+                              <span className="text-slate-600">
+                                {idx + 1}. {p.paidAt ? formatDateClock(new Date(p.paidAt)) : ''} ({p.method === 'karta' ? t('common.card') : t('common.cash')})
+                              </span>
+                              <span className="font-bold text-emerald-700">+{p.amount.toLocaleString()} {t('common.currency')}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    <div className="flex justify-between text-slate-700 text-xs">
-                      <span className="flex items-center gap-1"><CreditCard className="w-3.5 h-3.5" /> {t('common.cardLabel')}</span>
-                      <span className="font-semibold">{(selectedArchiveOrder.cardAmount || 0).toLocaleString()} {t('common.currency')}</span>
-                    </div>
-                  </>
-                ) : selectedArchiveOrder.paymentMethod === 'qarz' ? (
-                  <div className="flex justify-between text-rose-700 text-xs font-bold">
-                    <span>{t('archive.debtStatus')}</span>
-                    <span className="flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> {t('archive.debtStatusLabel')}</span>
-                  </div>
-                ) : (
-                  <div className="flex justify-between text-slate-700 text-xs">
-                    <span>{t('cart.paymentType')}</span>
-                    <span className="font-bold uppercase flex items-center gap-1">
-                      {selectedArchiveOrder.paymentMethod === 'karta'
-                        ? <><CreditCard className="w-3.5 h-3.5" /> {t('common.card')}</>
-                        : <><Banknote className="w-3.5 h-3.5" /> {t('common.cash')}</>}
-                    </span>
-                  </div>
-                )}
+                  )}
               </div>
             </div>
 
-            {showReasonSelect && (
-              <div className="bg-rose-50 border border-rose-200 p-4 rounded-3xl max-w-lg mx-auto space-y-3 shadow-sm">
-                <p className="font-bold text-sm text-rose-900 text-center">{t('archive.refundReason')}</p>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                  {['Mijoz rad etdi', 'Sifat yetarsiz', 'Xato to\'lov'].map((reason) => (
-                    <button
-                      key={reason}
-                      onClick={() => setRefundReason(reason)}
-                      className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
-                        refundReason === reason
-                          ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
-                          : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-                      }`}
-                    >
-                      {reason}
-                    </button>
-                  ))}
-                </div>
-                <div className="grid grid-cols-2 gap-2.5 pt-1">
-                  <button
-                    onClick={() => {
-                      if (onRefundOrder) onRefundOrder(selectedArchiveOrder, refundReason);
-                      setShowReasonSelect(false);
-                    }}
-                    className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-3 sm:py-2.5 px-2 rounded-xl text-xs cursor-pointer shadow-md transition-all active:scale-98"
-                  >
-                    {t('archive.confirmAdminPin')}
-                  </button>
-                  <button
-                    onClick={() => setShowReasonSelect(false)}
-                    className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-3 sm:py-2.5 px-2 rounded-xl text-xs cursor-pointer transition-all active:scale-98"
-                  >
-                    {t('common.cancel')}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {(() => {
-              const canPayDebt = selectedArchiveOrder.paymentMethod === 'qarz' && !!onPayDebt && !selectedArchiveOrder.refunded;
-              const canRefund = !selectedArchiveOrder.refunded && !!onRefundOrder && !showReasonSelect;
-              const colsClass = canPayDebt && canRefund ? 'grid-cols-3' : (canPayDebt || canRefund ? 'grid-cols-2' : 'grid-cols-1');
-
-              return (
-                <div className={`grid ${colsClass} gap-2 pt-0.5 max-w-md mx-auto w-full`}>
-                  <button
-                    onClick={onPrint}
-                    className="h-9 sm:h-9.5 px-2 bg-brand-500 hover:bg-brand-600 text-white font-bold rounded-xl text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-xs transition-all cursor-pointer active:scale-98"
-                  >
-                    <Printer className="w-3.5 h-3.5 shrink-0" />
-                    <span>{t('archive.printShort')}</span>
-                  </button>
-
-                  {canPayDebt && (
+            {/* Tugmalar aylanadigan qismdan tashqarida: chek uzun bo'lsa ham ko'rinib turadi. */}
+            <div className="shrink-0 border-t border-slate-100 pt-3 space-y-3">
+              {showReasonSelect && (
+                <div className="bg-rose-50 border border-rose-200 p-4 rounded-3xl max-w-lg mx-auto space-y-3 shadow-sm">
+                  <p className="font-bold text-sm text-rose-900 text-center">{t('archive.refundReason')}</p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {['Mijoz rad etdi', 'Sifat yetarsiz', 'Xato to\'lov'].map((reason) => (
+                      <button
+                        key={reason}
+                        onClick={() => setRefundReason(reason)}
+                        className={`py-2 px-2.5 rounded-xl text-xs font-bold border transition-all cursor-pointer ${
+                          refundReason === reason
+                            ? 'bg-rose-600 text-white border-rose-600 shadow-sm'
+                            : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        {reason}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5 pt-1">
                     <button
                       onClick={() => {
-                        const existingPayments = Array.isArray(selectedArchiveOrder.debtPayments)
-                          ? selectedArchiveOrder.debtPayments
-                          : [];
-                        const paidSoFar = existingPayments.reduce((s: number, p: any) => s + (Number(p.amount) || 0), 0);
-                        const remainingDebt = Math.max(0, (selectedArchiveOrder.total || 0) - paidSoFar);
-                        setPayAmountInput(String(remainingDebt));
-                        setPayMethod('naqd');
-                        setPayNoteInput('');
-                        setPayError(null);
-                        setShowDebtPayModal(true);
+                        if (onRefundOrder) onRefundOrder(selectedArchiveOrder, refundReason);
+                        setShowReasonSelect(false);
                       }}
-                      className="h-9 sm:h-9.5 px-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-xs shadow-emerald-600/20 transition-all cursor-pointer active:scale-98"
+                      className="bg-rose-600 hover:bg-rose-700 text-white font-bold py-3 sm:py-2.5 px-2 rounded-xl text-xs cursor-pointer shadow-md transition-all active:scale-98"
                     >
-                      <Banknote className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t('archive.payDebt')}</span>
+                      {t('archive.confirmAdminPin')}
                     </button>
-                  )}
-
-                  {canRefund && (
                     <button
-                      onClick={() => setShowReasonSelect(true)}
-                      className="h-9 sm:h-9.5 px-2 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 hover:border-rose-300 font-bold rounded-xl text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer active:scale-98"
+                      onClick={() => setShowReasonSelect(false)}
+                      className="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-3 sm:py-2.5 px-2 rounded-xl text-xs cursor-pointer transition-all active:scale-98"
                     >
-                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                      <span>{t('archive.refundAction')}</span>
+                      {t('common.cancel')}
                     </button>
-                  )}
+                  </div>
                 </div>
-              );
-            })()}
+              )}
+
+              {(() => {
+                const canPayDebt = selectedArchiveOrder.paymentMethod === 'qarz' && !!onPayDebt && !selectedArchiveOrder.refunded;
+                const canRefund = !selectedArchiveOrder.refunded && !!onRefundOrder && !showReasonSelect;
+                const colsClass = canPayDebt && canRefund ? 'grid-cols-3' : (canPayDebt || canRefund ? 'grid-cols-2' : 'grid-cols-1');
+
+                return (
+                  <div className={`grid ${colsClass} gap-2 ${receiptWidthClass} mx-auto w-full`}>
+                    <button
+                      onClick={onPrint}
+                      className="h-11 px-2 bg-brand-500 hover:bg-brand-600 text-white font-bold rounded-xl text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-xs transition-all cursor-pointer active:scale-98"
+                    >
+                      <Printer className="w-3.5 h-3.5 shrink-0" />
+                      <span>{t('archive.printShort')}</span>
+                    </button>
+
+                    {canPayDebt && (
+                      <button
+                        onClick={() => {
+                          const existingPayments = Array.isArray(selectedArchiveOrder.debtPayments)
+                            ? selectedArchiveOrder.debtPayments
+                            : [];
+                          const paidSoFar = existingPayments.reduce((s: number, p: any) => s + (Number(p.amount) || 0), 0);
+                          const remainingDebt = Math.max(0, (selectedArchiveOrder.total || 0) - paidSoFar);
+                          setPayAmountInput(String(remainingDebt));
+                          setPayMethod('naqd');
+                          setPayNoteInput('');
+                          setPayError(null);
+                          setShowDebtPayModal(true);
+                        }}
+                        className="h-11 px-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-xs shadow-emerald-600/20 transition-all cursor-pointer active:scale-98"
+                      >
+                        <Banknote className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t('archive.payDebt')}</span>
+                      </button>
+                    )}
+
+                    {canRefund && (
+                      <button
+                        onClick={() => setShowReasonSelect(true)}
+                        className="h-11 px-2 bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 hover:border-rose-300 font-bold rounded-xl text-xs inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-all cursor-pointer active:scale-98"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5 shrink-0" />
+                        <span>{t('archive.refundAction')}</span>
+                      </button>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
           </div>
         ) : (
           /* ARCHIVE LIST & CONTROLS VIEW */

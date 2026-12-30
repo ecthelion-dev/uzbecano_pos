@@ -68,10 +68,10 @@ describe('ArchiveModal', () => {
    * oldindan bilmasdi. Endi bitta tugma bor va u har doim bir pog'ona orqaga
    * oladi.
    */
-  it('chek ko‘rinishida × ro‘yxatga qaytaradi, oynani yopmaydi', () => {
+  it('chek ko‘rinishida "Orqaga" ro‘yxatga qaytaradi, oynani yopmaydi', () => {
     const { onSelectArchiveOrder, onClose } = renderModal(chek);
 
-    fireEvent.click(screen.getByRole('button', { name: uz('archive.backToList') }));
+    fireEvent.click(screen.getByRole('button', { name: uz('common.back') }));
 
     expect(onSelectArchiveOrder).toHaveBeenCalledWith(null);
     expect(onClose).not.toHaveBeenCalled();
@@ -107,9 +107,29 @@ describe('ArchiveModal', () => {
   it('chek ko‘rinishida faqat bitta "ortga" yo‘li qoladi', () => {
     renderModal(chek);
 
-    expect(screen.getAllByRole('button', { name: uz('archive.backToList') })).toHaveLength(1);
-    // Eski alohida tugmada matn ko'rinardi; u olib tashlandi.
-    expect(screen.queryByText(new RegExp(uz('archive.backToList')))).toBeNull();
+    // Matn ko'rinib turadi: × ro'yxatga qaytarishini kassir bilmasdi.
+    expect(screen.getAllByText(uz('common.back'))).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: uz('common.close') })).toBeNull();
+    expect(screen.queryByText('×')).toBeNull();
+  });
+
+  /*
+   * Regressiya: tugmalar chek bilan birga aylanardi va past kassa ekranida
+   * pastda ko'rinmay qolardi.
+   */
+  it('chop etish tugmasi chekning aylanadigan qismidan tashqarida', () => {
+    const { container } = renderModal(chek);
+    const scrollArea = container.querySelector('#printable-receipt')!.closest('.overflow-y-auto')!;
+
+    expect(scrollArea).not.toBeNull();
+    expect(scrollArea).not.toContainElement(screen.getByRole('button', { name: uz('archive.printShort') }));
+  });
+
+  it('ro‘yxatda "Orqaga" chiqmaydi, faqat ×', () => {
+    renderModal(null);
+
+    expect(screen.queryByText(uz('common.back'))).toBeNull();
+    expect(screen.getByRole('button', { name: uz('common.close') })).toBeInTheDocument();
   });
 });
 

@@ -1,6 +1,6 @@
 {
   "name": "orderplus-pos",
-  "version": "1.4.132",
+  "version": "1.4.133",
   "description": "INCOME POS — restoran kassa tizimi (PWA)",
   "scripts": {
     "dev": "vite",

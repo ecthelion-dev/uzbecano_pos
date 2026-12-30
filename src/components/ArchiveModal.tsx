@@ -3,6 +3,7 @@ import { ArrowLeft, Receipt, Search, Printer, ChevronRight, Calendar, Clock, Rot
 import { DBOrder, DebtPaymentEntry } from '../types';
 import { useT } from '../lib/i18n/LanguageProvider';
 import { TakeawayTag } from './TakeawayTag';
+import { receiptAdjustments } from '../lib/receiptAdjustments';
 import { formatDateClock, maskTimeText, normalizeTimeText } from '../lib/timeFormat';
 
 interface ArchiveModalProps {
@@ -303,6 +304,7 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
     : [];
   const debtPaidSoFar = debtPayments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
   const debtRemaining = Math.max(0, (selectedArchiveOrder?.total || 0) - debtPaidSoFar);
+  const { discount, serviceFee, serviceFeePercent } = receiptAdjustments(selectedArchiveOrder ?? {});
   // Qarz cheki keng ekranda ikki ustun: chek va qarz bitta ustunda past
   // kassa ekraniga sig'masdi, tugmalar pastda ko'rinmay qolardi.
   const receiptWidthClass = isDebtOrder ? 'max-w-md md:max-w-4xl' : 'max-w-md';
@@ -366,7 +368,7 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
                       : 'bg-amber-50/50 border-2 border-amber-200/80 shadow-sm'
                   } p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl font-mono text-xs sm:text-sm text-slate-800 space-y-2.5 sm:space-y-3 min-w-0 transition-all`}
                 >
-                  <div className="text-center space-y-1.5 border-b-2 border-dashed border-slate-400 pb-3">
+                  <div className="text-center space-y-1 border-b-2 border-dashed border-slate-400 pb-3">
                     <div className="flex flex-col items-center justify-center gap-1">
                       {cafeLogo ? (
                         <img src={cafeLogo} alt={cafeName} className="w-12 h-12 rounded-xl object-contain mx-auto" />
@@ -419,7 +421,7 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
                       </div>
                   )}
 
-                  <div className="space-y-2 border-b-2 border-dashed border-slate-400 pb-3 pt-1">
+                  <div className="space-y-2 pt-1">
                     {(() => {
                       let items: any[] = [];
                       try {
@@ -453,6 +455,18 @@ export const ArchiveModal: React.FC<ArchiveModalProps> = ({
                   </div>
 
                   <div className="space-y-1.5 border-t-2 border-dashed border-slate-400 pt-2.5 mt-1 text-xs font-medium">
+                    {discount > 0 && (
+                      <div className="flex justify-between text-slate-700 text-xs">
+                        <span>{t('print.discount')}:</span>
+                        <span className="font-semibold">-{discount.toLocaleString()} {t('common.currency')}</span>
+                      </div>
+                    )}
+                    {serviceFee > 0 && (
+                      <div className="flex justify-between text-slate-700 text-xs">
+                        <span>{t('print.serviceFeePct', { n: serviceFeePercent })}:</span>
+                        <span className="font-semibold">{serviceFee.toLocaleString()} {t('common.currency')}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between font-bold text-base text-slate-900 pb-1">
                       <span>{t('archive.totalPaid')}</span>
                       <span className="text-xl text-slate-950 font-bold">{(selectedArchiveOrder.total || 0).toLocaleString()} {t('common.currency')}</span>

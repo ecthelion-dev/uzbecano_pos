@@ -6,6 +6,7 @@ import { monthName } from '../lib/i18n/months';
 import { summariseCashReport, netAfterExpenses, cashAfterExpenses } from '../lib/cashReport';
 import type { Locale } from '../lib/i18n/locales';
 import { aggregateReportLines } from '../lib/reportLines';
+import { receiptAdjustments } from '../lib/receiptAdjustments';
 
 export interface PeriodPrintData {
   orders: DBOrder[];
@@ -128,7 +129,7 @@ export const ArchivePeriodPrintArea: React.FC<ArchivePeriodPrintAreaProps> = ({
       });
 
       serviceFee += Number(ord.serviceFee) || 0;
-      discount += Number(ord.discountAmount) || 0;
+      discount += receiptAdjustments(ord).discount;
 
       if (ord.paymentMethod === 'aralash') {
         cash += Number(ord.cashAmount) || 0;

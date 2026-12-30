@@ -125,6 +125,26 @@ describe('ArchiveModal', () => {
     expect(scrollArea).not.toContainElement(screen.getByRole('button', { name: uz('archive.printShort') }));
   });
 
+  /*
+   * Regressiya: Sezar 45 000, jami 49 500 — oradagi xizmat haqi ekranda
+   * yozilmagan edi, kassir mijozga farqni tushuntira olmasdi.
+   */
+  it('xizmat haqi va chegirma jamidan oldin ko‘rinadi', () => {
+    renderModal({ ...chek, subtotal: 720_000, serviceFee: 72_000, discount: 20_000, total: 772_000 });
+
+    const fee = screen.getByText(`${translate('uz', 'print.serviceFeePct', { n: 10 })}:`).parentElement!;
+    expect(fee.textContent).toContain((72_000).toLocaleString());
+    const discount = screen.getByText(`${uz('print.discount')}:`).parentElement!;
+    expect(discount.textContent).toContain(`-${(20_000).toLocaleString()}`);
+  });
+
+  it('xizmat haqi olinmagan chekda ortiqcha qator chiqmaydi', () => {
+    renderModal(chek);
+
+    expect(screen.queryByText(new RegExp(uz('print.serviceFee')))).toBeNull();
+    expect(screen.queryByText(new RegExp(uz('print.discount')))).toBeNull();
+  });
+
   it('ro‘yxatda "Orqaga" chiqmaydi, faqat ×', () => {
     renderModal(null);
 

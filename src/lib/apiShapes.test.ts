@@ -8,6 +8,13 @@ describe('asProduct', () => {
     expect(p).toEqual({ id: 'p1', name: 'Osh', category: 'Asosiy', price: 35000 });
   });
 
+  it("serverning zaxira rasmi rasm hisoblanmaydi, haqiqiy surat esa saqlanadi", () => {
+    const base = { id: 'p1', name: 'Latte', category: 'Coffee', price: 35000 };
+    const photo = 'https://orderplus.uz/uploads/2026-12/latte.webp';
+    expect(asProduct({ ...base, image: '/dish-placeholder.svg' })).toEqual(base);
+    expect(asProduct({ ...base, image: photo })?.image).toBe(photo);
+  });
+
   it("nomi, kategoriyasi yoki narxi bo'lmasa taom tashlanadi", () => {
     expect(asProduct({ id: 'p1', category: 'Asosiy', price: 10 })).toBeNull();
     expect(asProduct({ id: 'p1', name: 'Osh', price: 10 })).toBeNull();

@@ -32,6 +32,12 @@ function num(value: unknown): number | null {
 }
 
 /**
+ * Rasmsiz taomga server yozadigan zaxira manzil. U nisbiy: fayl Next
+ * ilovasida bor, kassada esa yo'q, ya'ni kartada buzilgan rasm chiqardi.
+ */
+const SERVER_DISH_PLACEHOLDER = '/dish-placeholder.svg';
+
+/**
  * Bitta taom.
  *
  * Majburiy faqat to'rttasi: id, nom, kategoriya va narx. Narx ayniqsa:
@@ -50,7 +56,7 @@ export function asProduct(raw: unknown): DBProduct | null {
   const product: DBProduct = { id, name, category, price };
 
   const image = str(raw.image);
-  if (image) product.image = image;
+  if (image && image.trim() !== SERVER_DISH_PLACEHOLDER) product.image = image;
   const description = str(raw.description);
   if (description) product.description = description;
 
